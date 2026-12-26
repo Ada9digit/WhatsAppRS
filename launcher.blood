@@ -110,11 +110,30 @@ fn ext_dir(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
-    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
     try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return "" }
     try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return "" }
     try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return "" }
     d
+}
+
+fn calltop_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "calltop.txt") }
+
+/// "Call window always on top" setting; on unless switched off.
+fn calltop_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let t = try { std.sys.Fs.read_text(calltop_file())? } catch { _ => return true }
+    !t.trim().starts_with("0")
+}
+
+/// Windows: a small hidden PowerShell loop that keeps the "WhatsApp call" window above everything while the setting is on.
+/// One copy only (named mutex); it ends by itself after two minutes with no WhatsApp window.
+fn start_topper() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let ps = std.path.join(log_path(), "calltop.ps1")
+    let script = "$$m = New-Object System.Threading.Mutex($$false, 'WhatsAppWebBloodTopper')\r\nif (-not $$m.WaitOne(0)) { exit }\r\nAdd-Type @'\r\nusing System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;\r\npublic class WT {\r\n  delegate bool EP(IntPtr h, IntPtr l);\r\n  [DllImport(\"user32.dll\")] static extern bool EnumWindows(EP p, IntPtr l);\r\n  [DllImport(\"user32.dll\")] static extern bool IsWindowVisible(IntPtr h);\r\n  [DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);\r\n  [DllImport(\"user32.dll\")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);\r\n  public static int Apply(bool top) {\r\n    int seen = 0;\r\n    EnumWindows((h, l) => { if (!IsWindowVisible(h)) return true; var sb = new StringBuilder(256); GetWindowText(h, sb, 256); var t = sb.ToString();\r\n      if (t.ToLower().Contains(\"whatsapp\")) { seen++; if (t.StartsWith(\"WhatsApp call\")) SetWindowPos(h, new IntPtr(top ? -1 : -2), 0, 0, 0, 0, 0x13); }\r\n      return true; }, IntPtr.Zero);\r\n    return seen;\r\n  }\r\n}\r\n'@\r\n$$idle = 0\r\nwhile ($$idle -lt 240) {\r\n  $$on = $$true\r\n  try { if ((Get-Content -Raw $$args[0]).Trim().StartsWith('0')) { $$on = $$false } } catch {}\r\n  if ([WT]::Apply($$on) -gt 0) { $$idle = 0 } else { $$idle++ }\r\n  Start-Sleep -Milliseconds 500\r\n}\r\n"
+    try { std.sys.write_text(ps.clone(), script)? } catch { _ => return }
+    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+    let raw = "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${calltop_file()}\""
+    let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return }
 }
 
 /// Windows: teach Windows that `whatsappweb-blood:` links open this program (the menu in the page uses them). Per user, no admin needed.
@@ -154,6 +173,12 @@ pub fn handle_url(url: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         let n = next_profile_name(parse_profiles(t.clone()))
         try { std.sys.write_text(f, "${t}${if t.len() > 0u64 && !t.ends_with("\n") { "\n" } else { "" }}${n}\n")? } catch { _ => return 2u8 }
         return launch(n)
+    }
+    if rest == "top/on" || rest == "top/off" {
+        try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
+        try { std.sys.write_text(calltop_file(), if rest == "top/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
+        if windows() { start_topper() }
+        return 0u8
     }
     if rest == "folder" {
         let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
@@ -201,7 +226,8 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         note("cannot create ${dir}")
         say("Cannot create the data folder: ${dir}")
         return 4u8 } }
-    if windows() { register_protocol() }
+    if windows() { register_protocol()
+        start_topper() }
     let ext = ext_dir(profile.clone())
     if ext.len() == 0u64 { note("could not write the extension; privacy features off") }
     note("start ${b} data=${dir} ext=${ext}")

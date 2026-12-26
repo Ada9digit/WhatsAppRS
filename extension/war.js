@@ -145,12 +145,12 @@
     gear.id = "war-gear";
     gear.textContent = "\u2699";
     gear.title = "Privacy settings";
-    gear.style.cssText = "position:fixed;left:72px;bottom:8px;width:24px;height:24px;z-index:2147483647;border:0;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font-size:14px;line-height:24px;cursor:pointer;padding:0;opacity:.6;";
+    gear.style.cssText = "position:fixed;left:76px;top:4px;width:22px;height:22px;z-index:2147483647;border:0;border-radius:11px;background:rgba(0,0,0,.45);color:#fff;font-size:13px;line-height:22px;cursor:pointer;padding:0;opacity:.6;";
     gear.onmouseenter = () => { gear.style.opacity = "1"; };
     gear.onmouseleave = () => { gear.style.opacity = ".6"; };
     const box = document.createElement("div");
     box.id = "war-panel";
-    box.style.cssText = "max-height:80vh;overflow:auto;position:fixed;left:72px;bottom:40px;z-index:2147483647;display:none;padding:10px 12px;border-radius:10px;background:#202c33;color:#e9edef;font:13px/1.9 Segoe UI,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);";
+    box.style.cssText = "max-height:80vh;overflow:auto;position:fixed;left:76px;top:30px;z-index:2147483647;display:none;padding:10px 12px;border-radius:10px;background:#202c33;color:#e9edef;font:13px/1.9 Segoe UI,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);";
     for (const k of Object.keys(LABEL)) {
       const row = document.createElement("label");
       row.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
@@ -179,6 +179,14 @@
     const rl = link("Reload", "#"); rl.onclick = e => { e.preventDefault(); location.reload(); };
     box.append(rl);
     if (W.protocol) {
+      box.append(head("Calls"));
+      const trow = document.createElement("label");
+      trow.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
+      const tcb = document.createElement("input");
+      tcb.type = "checkbox"; tcb.checked = !!W.calltop; tcb.style.marginRight = "8px";
+      tcb.onchange = () => { location.href = "whatsappweb-blood:top/" + (tcb.checked ? "on" : "off"); };
+      trow.append(tcb, document.createTextNode("Call window always on top"));
+      box.append(trow);
       box.append(head("Accounts"));
       for (const n of (W.accounts || [])) {
         if (n === W.profile) { const t = document.createElement("div"); t.textContent = n + " (this window)"; t.style.whiteSpace = "nowrap"; box.append(t); }
@@ -191,9 +199,8 @@
       box.append(link("Check version and update now", "whatsappweb-blood:update"));
     }
     if (window.opener) {
-      // Call window: keep clear of the call controls at the bottom.
-      gear.style.left = "6px"; gear.style.bottom = "auto"; gear.style.top = "6px";
-      box.style.left = "6px"; box.style.bottom = "auto"; box.style.top = "36px";
+      // Call window: same corner, clear of the call controls at the bottom.
+      gear.style.left = "6px"; box.style.left = "6px";
     }
     gear.onclick = () => { box.style.display = box.style.display === "none" ? "block" : "none"; };
     document.body.append(box, gear);

@@ -53,9 +53,9 @@ The program writes a small Chromium extension (`extension/`, source of `ext_data
 
 Needs a Chromium-based browser that still accepts `--load-extension`. If your browser build ignores it, the gear does not appear; `WhatsAppWeb-Blood.exe doctor` prints the extension folder so you can load it by hand from the browser's extensions page (developer mode, "Load unpacked").
 
-## The menu (gear in the page)
+## The menu (gear at the top left of the page)
 
-On Windows the gear also lists: Reload; Accounts (open another account, add one, open the accounts folder); Help (version, "Check version and update now"). The program registers a `whatsappweb-blood:` link type for the current user (no admin needed) so these items can start it. The first click may ask the browser to allow opening WhatsAppWeb-Blood: tick "always allow".
+On Windows the gear also lists: Calls, "Call window always on top" (on by default; a small hidden PowerShell helper keeps the "WhatsApp call" window above everything); Reload; Accounts (open another account, add one, open the accounts folder); Help (version, "Check version and update now"). The program registers a `whatsappweb-blood:` link type for the current user (no admin needed) so these items can start it. The first click may ask the browser to allow opening WhatsAppWeb-Blood: tick "always allow".
 
 ## Not in this version
 

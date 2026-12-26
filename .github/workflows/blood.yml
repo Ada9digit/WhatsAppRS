@@ -35,7 +35,7 @@ jobs:
         run: |
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh --version 0.0.23
-          echo "$HOME/.app/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Install Blood (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

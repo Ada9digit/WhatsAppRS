@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "WhatsAppWeb-Blood privacy",
   "version": "1.0.0",
+  "browser_specific_settings": { "gecko": { "id": "whatsappweb-blood@ada9digit", "strict_min_version": "128.0" } },
   "description": "Privacy blur and camera background blur for WhatsApp Web. Loaded only into the WhatsAppWeb-Blood window.",
   "content_scripts": [
     {

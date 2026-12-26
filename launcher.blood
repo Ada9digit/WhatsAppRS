@@ -51,34 +51,63 @@ fn reg_exe(exe: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     ""
 }
 
-/// The browser to wrap: Edge first, then Chrome/Chromium. Empty when none is found.
+/// The first existing file among `paths`.
+fn first_existing(paths: [str]) -> str needs { std.sys.Fs } {
+    for p in paths { if exists(p.clone()) { return p.clone() } }
+    ""
+}
+
+/// The browser to wrap. Chromium family first (Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Yandex, Thorium), then Firefox
+/// family (Firefox, LibreWolf, Waterfox, Zen, Floorp). Empty when none is found. WA_BROWSER=<full path> overrides the search.
 pub fn find_browser() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    // Escape hatch: WA_BROWSER=<full path to a Chromium-based browser> overrides the search.
     let forced = env_or("WA_BROWSER", "")
     if forced.len() > 0u64 && exists(forced.clone()) { return forced }
     if windows() {
         let pf86 = env_or("ProgramFiles(x86)", "C:\\Program Files (x86)")
         let pf = env_or("ProgramFiles", "C:\\Program Files")
-        for p in ["${pf86}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Google\\Chrome\\Application\\chrome.exe", "${pf86}\\Google\\Chrome\\Application\\chrome.exe"] {
-            if exists(p.clone()) { return p.clone() }
-        }
         let la = env_or("LOCALAPPDATA", "C:\\Users\\Default\\AppData\\Local")
-        for p in ["${la}\\Microsoft\\Edge\\Application\\msedge.exe", "${la}\\Google\\Chrome\\Application\\chrome.exe", "${pf}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe", "${la}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"] {
-            if exists(p.clone()) { return p.clone() }
+        let found = first_existing([
+            "${pf86}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Microsoft\\Edge\\Application\\msedge.exe", "${la}\\Microsoft\\Edge\\Application\\msedge.exe",
+            "${pf}\\Google\\Chrome\\Application\\chrome.exe", "${pf86}\\Google\\Chrome\\Application\\chrome.exe", "${la}\\Google\\Chrome\\Application\\chrome.exe",
+            "${pf}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe", "${pf86}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe", "${la}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+            "${la}\\Vivaldi\\Application\\vivaldi.exe", "${pf}\\Vivaldi\\Application\\vivaldi.exe",
+            "${la}\\Programs\\Opera\\opera.exe", "${pf}\\Opera\\opera.exe", "${la}\\Programs\\Opera GX\\opera.exe", "${pf}\\Opera GX\\opera.exe",
+            "${la}\\Chromium\\Application\\chrome.exe", "${pf}\\Chromium\\Application\\chrome.exe",
+            "${la}\\Yandex\\YandexBrowser\\Application\\browser.exe", "${la}\\Thorium\\Application\\thorium.exe",
+            "${pf}\\Google\\Chrome Beta\\Application\\chrome.exe", "${pf}\\Google\\Chrome Dev\\Application\\chrome.exe", "${la}\\Google\\Chrome SxS\\Application\\chrome.exe",
+            "${pf}\\BraveSoftware\\Brave-Browser-Beta\\Application\\brave.exe", "${pf}\\BraveSoftware\\Brave-Browser-Nightly\\Application\\brave.exe"
+        ])
+        if found.len() > 0u64 { return found }
+        for e in ["msedge.exe", "chrome.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe", "thorium.exe", "browser.exe"] {
+            let r = reg_exe(e)
+            if r.len() > 0u64 { return r }
         }
-        for e in ["msedge.exe", "chrome.exe", "brave.exe"] {
+        let ff = first_existing([
+            "${pf}\\Mozilla Firefox\\firefox.exe", "${pf86}\\Mozilla Firefox\\firefox.exe", "${pf}\\Firefox Developer Edition\\firefox.exe", "${pf}\\Firefox Nightly\\firefox.exe",
+            "${pf}\\LibreWolf\\librewolf.exe", "${la}\\LibreWolf\\librewolf.exe", "${pf}\\Waterfox\\waterfox.exe", "${la}\\Waterfox\\waterfox.exe",
+            "${pf}\\Zen Browser\\zen.exe", "${la}\\Zen Browser\\zen.exe", "${pf}\\Floorp\\floorp.exe", "${la}\\Floorp\\floorp.exe"
+        ])
+        if ff.len() > 0u64 { return ff }
+        for e in ["firefox.exe", "librewolf.exe", "waterfox.exe", "zen.exe", "floorp.exe"] {
             let r = reg_exe(e)
             if r.len() > 0u64 { return r }
         }
         return ""
     }
     if mac() {
-        for p in ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"] {
-            if exists(p.clone()) { return p.clone() }
-        }
-        return ""
+        return first_existing([
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+            "/Applications/Opera.app/Contents/MacOS/Opera", "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Thorium.app/Contents/MacOS/Thorium", "/Applications/Yandex.app/Contents/MacOS/Yandex",
+            "/Applications/Firefox.app/Contents/MacOS/firefox", "/Applications/Firefox Developer Edition.app/Contents/MacOS/firefox",
+            "/Applications/LibreWolf.app/Contents/MacOS/librewolf", "/Applications/Waterfox.app/Contents/MacOS/waterfox",
+            "/Applications/Zen.app/Contents/MacOS/zen", "/Applications/Floorp.app/Contents/MacOS/floorp"
+        ])
     }
-    for p in ["microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"] {
+    for p in ["microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable", "brave-browser", "brave", "vivaldi", "vivaldi-stable",
+              "opera", "chromium", "chromium-browser", "ungoogled-chromium", "thorium-browser", "yandex-browser",
+              "firefox", "firefox-developer-edition", "librewolf", "waterfox", "zen-browser", "floorp"] {
         if works(p.clone()) { return p.clone() }
     }
     ""
@@ -92,8 +121,9 @@ pub fn data_dir(profile: str) -> str needs { std.sys.Env, std.sys.Process } {
     std.path.join(base, "edge-${profile}")
 }
 
-/// Browser arguments for one account window.
-pub fn browser_args(profile: str, dir: str, ext: str) -> Vec<str> {
+/// Browser arguments for one account window: app mode plus the extension for Chromium family, a private profile for Firefox family.
+pub fn browser_args(b: str, profile: str, dir: str, ext: str) -> Vec<str> {
+    if is_firefox_family(b) { return ["-no-remote", "-profile", dir.clone(), "--new-window", URL] }
     ["--app=${URL}", "--user-data-dir=${dir}", "--load-extension=${ext}", "--disable-features=DisableLoadExtensionCommandLineSwitch", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppWeb-Blood-${profile}"]
 }
 
@@ -102,19 +132,18 @@ fn log_path() -> str needs { std.sys.Env, std.sys.Process } {
 }
 
 /// Writes the extension for one account into its own folder (with that account's menu data) and returns the folder ("" on failure).
-fn ext_dir(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let d = std.path.join(log_path(), "extension-${profile}")
-    try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return "" }
+fn ext_write(d: str, profile: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return false }
     let t = try { std.sys.Fs.read_text(std.path.join(log_path(), "profiles.txt"))? } catch { _ => "" }
     let names = parse_profiles(t)
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
     let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
-    try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return "" }
-    try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return "" }
-    try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return "" }
-    d
+    try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return false }
+    try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return false }
+    try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return false }
+    true
 }
 
 fn calltop_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "calltop.txt") }
@@ -134,6 +163,19 @@ fn start_topper() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
     let raw = "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${calltop_file()}\""
     let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return }
+}
+
+fn ext_dir(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let d = std.path.join(log_path(), "extension-${profile}")
+    if ext_write(d.clone(), profile) { d } else { "" }
+}
+
+/// Firefox family: a profile with the extension side-loaded as an unpacked add-on. Release Firefox only accepts signed add-ons;
+/// Developer Edition, Nightly, ESR and forks that allow unsigned add-ons load it (the menu and blur then work).
+fn firefox_profile(dir: str, profile: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let _ = ext_write(std.path.join(std.path.join(dir.clone(), "extensions"), "whatsappweb-blood@ada9digit"), profile)
+    let prefs = "user_pref(\"xpinstall.signatures.required\", false);\nuser_pref(\"extensions.autoDisableScopes\", 0);\nuser_pref(\"extensions.enabledScopes\", 15);\nuser_pref(\"browser.shell.checkDefaultBrowser\", false);\nuser_pref(\"browser.aboutwelcome.enabled\", false);\nuser_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");\nuser_pref(\"datareporting.policy.firstRunURL\", \"\");\n"
+    let _ = try { std.sys.write_text(std.path.join(dir, "user.js"), prefs)? } catch { _ => () }
 }
 
 /// Windows: teach Windows that `whatsappweb-blood:` links open this program (the menu in the page uses them). Per user, no admin needed.
@@ -218,7 +260,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     let b = find_browser()
     if b.len() == 0u64 {
         note("browser not found")
-        say("Microsoft Edge, Chrome or Brave was not found. WebView2 alone cannot show a window; install Edge from https://www.microsoft.com/edge")
+        say("No supported browser was found (Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Firefox, LibreWolf, Waterfox, Zen, Floorp...). Install one, or set WA_BROWSER to the full path of its program file.")
         return 3u8
     }
     let dir = data_dir(profile.clone())
@@ -229,12 +271,16 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     if windows() { register_protocol()
         start_topper() }
     let ext = ext_dir(profile.clone())
+    if is_firefox_family(b.clone()) { firefox_profile(dir.clone(), profile.clone()) }
     if ext.len() == 0u64 { note("could not write the extension; privacy features off") }
     note("start ${b} data=${dir} ext=${ext}")
     if windows() { let _ = shortcut(false) }
     if windows() {
         let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
-        let raw = "start \"\" \"${b}\" --app=${URL} \"--user-data-dir=${dir}\" \"--load-extension=${ext}\" --disable-features=DisableLoadExtensionCommandLineSwitch --no-first-run --no-default-browser-check --window-size=1000,720"
+        let argv = browser_args(b.clone(), profile.clone(), dir.clone(), ext.clone())
+        let tail = ""
+        for a in argv { tail = "${tail} \"${a}\"" }
+        let raw = "start \"\" \"${b}\"${tail}"
         let c = std.sys.Command.win_shell(comspec, raw)
         let o = try { std.sys.Process.run_status(c)? } catch { _ => {
             note("cmd start failed to run")
@@ -246,7 +292,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         return 0u8
     }
     let c = std.sys.command(b)
-    for a in browser_args(profile, dir, ext.clone()) { std.sys.arg(mut c, a) }
+    for a in browser_args(b.clone(), profile.clone(), dir.clone(), ext.clone()) { std.sys.arg(mut c, a) }
     let child = try { std.sys.spawn_io(c, std.sys.SpawnOptions { stdin: std.sys.StdinMode.Null, stdout: std.sys.Stream.Null, stderr: std.sys.Stream.Null, own_group: false, reset_sigpipe: true, detached: true })? } catch { _ => {
         note("spawn failed")
         say("Could not start the browser.")

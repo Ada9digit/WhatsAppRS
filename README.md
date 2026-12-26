@@ -53,6 +53,13 @@ The program writes a small Chromium extension (`extension/`, source of `ext_data
 
 Needs a Chromium-based browser that still accepts `--load-extension`. If your browser build ignores it, the gear does not appear; `WhatsAppWeb-Blood.exe doctor` prints the extension folder so you can load it by hand from the browser's extensions page (developer mode, "Load unpacked").
 
+## Supported browsers
+
+Found automatically, in this order: Chromium family (Edge, Chrome incl. Beta/Dev/Canary, Brave, Vivaldi, Opera and Opera GX, Chromium, Yandex, Thorium), then Firefox family (Firefox, Developer Edition, Nightly, LibreWolf, Waterfox, Zen, Floorp). Anything else: set `WA_BROWSER` to the full path of its program file.
+
+- **Chromium family:** its own app window (`--app`) with the privacy and menu extension loaded.
+- **Firefox family:** a normal window with its own private profile, plus the same extension side-loaded. Release Firefox accepts only signed add-ons, so there the window opens but the gear menu and blur are missing; Developer Edition, Nightly, ESR and forks that allow unsigned add-ons load it.
+
 ## The menu (gear at the top left of the page)
 
 On Windows the gear also lists: Calls, "Call window always on top" (on by default; a small hidden PowerShell helper keeps the "WhatsApp call" window above everything); Reload; Accounts (open another account, add one, open the accounts folder); Help (version, "Check version and update now"). The program registers a `whatsappweb-blood:` link type for the current user (no admin needed) so these items can start it. The first click may ask the browser to allow opening WhatsAppWeb-Blood: tick "always allow".

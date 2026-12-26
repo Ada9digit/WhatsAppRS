@@ -39,9 +39,9 @@ static void fit(void) {
 
 /* ---- COM handler objects: one static instance each, reference counting is a no-op ---- */
 #define HANDLER_BASICS(T) \
-    static HRESULT STDMETHODCALLTYPE T##_QI(T *This, REFIID riid, void **out) { (void)riid; *out = This; return S_OK; } \
-    static ULONG STDMETHODCALLTYPE T##_AddRef(T *This) { (void)This; return 2; } \
-    static ULONG STDMETHODCALLTYPE T##_Release(T *This) { (void)This; return 1; }
+    static HRESULT STDMETHODCALLTYPE qi_##T(T *This, REFIID riid, void **out) { (void)riid; *out = This; return S_OK; } \
+    static ULONG STDMETHODCALLTYPE addref_##T(T *This) { (void)This; return 2; } \
+    static ULONG STDMETHODCALLTYPE release_##T(T *This) { (void)This; return 1; }
 
 /* 3. script registered -> go to the page */
 HANDLER_BASICS(ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler)
@@ -51,9 +51,9 @@ static HRESULT STDMETHODCALLTYPE add_done(ICoreWebView2AddScriptToExecuteOnDocum
     return S_OK;
 }
 static ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandlerVtbl add_vtbl = {
-    ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler_QI,
-    ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler_AddRef,
-    ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler_Release,
+    qi_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler,
+    addref_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler,
+    release_ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler,
     add_done };
 static ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler add_handler = { &add_vtbl };
 
@@ -72,8 +72,8 @@ static HRESULT STDMETHODCALLTYPE nav_start(ICoreWebView2NavigationStartingEventH
     return S_OK;
 }
 static ICoreWebView2NavigationStartingEventHandlerVtbl nav_vtbl = {
-    ICoreWebView2NavigationStartingEventHandler_QI, ICoreWebView2NavigationStartingEventHandler_AddRef,
-    ICoreWebView2NavigationStartingEventHandler_Release, nav_start };
+    qi_ICoreWebView2NavigationStartingEventHandler, addref_ICoreWebView2NavigationStartingEventHandler,
+    release_ICoreWebView2NavigationStartingEventHandler, nav_start };
 static ICoreWebView2NavigationStartingEventHandler nav_handler = { &nav_vtbl };
 
 /* 2. controller ready */
@@ -91,8 +91,8 @@ static HRESULT STDMETHODCALLTYPE ctl_done(ICoreWebView2CreateCoreWebView2Control
     return S_OK;
 }
 static ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl ctl_vtbl = {
-    ICoreWebView2CreateCoreWebView2ControllerCompletedHandler_QI, ICoreWebView2CreateCoreWebView2ControllerCompletedHandler_AddRef,
-    ICoreWebView2CreateCoreWebView2ControllerCompletedHandler_Release, ctl_done };
+    qi_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, addref_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
+    release_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, ctl_done };
 static ICoreWebView2CreateCoreWebView2ControllerCompletedHandler ctl_handler = { &ctl_vtbl };
 
 /* 1. environment ready */
@@ -104,8 +104,8 @@ static HRESULT STDMETHODCALLTYPE env_done(ICoreWebView2CreateCoreWebView2Environ
     return S_OK;
 }
 static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandlerVtbl env_vtbl = {
-    ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler_QI, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler_AddRef,
-    ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler_Release, env_done };
+    qi_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, addref_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler,
+    release_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, env_done };
 static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler env_handler = { &env_vtbl };
 
 static LRESULT CALLBACK wv2_proc(HWND h, UINT m, WPARAM w, LPARAM l) {

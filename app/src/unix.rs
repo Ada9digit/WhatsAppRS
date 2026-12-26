@@ -76,16 +76,6 @@ fn pick_folder() -> Option<PathBuf> {
     rfd::FileDialog::new().set_title("Where should WhatsAppRS save downloads?").pick_folder()
 }
 
-fn ask_yes_no(text: &str) -> bool {
-    rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Info)
-        .set_title("WhatsAppRS update")
-        .set_description(text)
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show()
-        == rfd::MessageDialogResult::Yes
-}
-
 fn info_box(text: &str) {
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Info)
@@ -376,7 +366,7 @@ pub fn run() {
     let _ = accounts_menu.append(&accts_dir);
     let help_menu = Submenu::new("&Help", true);
     let about = MenuItem::new("&About / version", true, None);
-    let updates = MenuItem::new("Check for &updates", true, None);
+    let updates = MenuItem::new("Check &version and update now", true, None);
     let _ = help_menu.append(&about);
     let _ = help_menu.append(&updates);
     let _ = menu.append(&privacy_menu);
@@ -493,19 +483,21 @@ pub fn run() {
             Event::UserEvent(UserEvent::Update(step)) => match step {
                 UpdateStep::Info(t) => info_box(&t),
                 UpdateStep::Offer { source, sha256 } => {
-                    if ask_yes_no(&offer_text(&source)) {
-                        let p = upd_proxy.clone();
-                        start_install(sha256, move |s| {
-                            let _ = p.send_event(UserEvent::Update(s));
-                        });
-                    }
+                    window.set_title(&format!("WhatsAppRS - updating to {} (you have {})", &source[..source.len().min(7)], version_text()));
+                    let p = upd_proxy.clone();
+                    start_install(sha256, move |s| {
+                        let _ = p.send_event(UserEvent::Update(s));
+                    });
                 }
                 UpdateStep::Installed => {
                     info_box("Updated. WhatsAppRS restarts now.");
                     updater::relaunch();
                     *control_flow = ControlFlow::Exit;
                 }
-                UpdateStep::Failed(e) => info_box(&format!("The update failed: {e}")),
+                UpdateStep::Failed(e) => {
+                    window.set_title(&title);
+                    info_box(&format!("The update failed: {e}"));
+                }
             },
             Event::UserEvent(ue) => {
                 let id = match ue {

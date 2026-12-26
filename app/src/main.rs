@@ -80,14 +80,6 @@ fn start_install(sha256: String, tx: impl Fn(UpdateStep) + Send + 'static) {
     });
 }
 
-fn offer_text(source: &str) -> String {
-    format!(
-        "A newer build is available (commit {}). You have {}.\n\nDownload and install it now? The app restarts afterwards.",
-        &source[..source.len().min(7)],
-        version_text()
-    )
-}
-
 const REPO_URL: &str = "https://github.com/Ada9digit/WhatsAppRS";
 
 // ---- accounts (profiles): each one has its own sign-in, kept in its own folder ----
@@ -713,7 +705,7 @@ mod win {
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
     use tao::platform::windows::WindowExtWindows;
     use tao::window::{Icon, WindowBuilder};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK};
     use wry::{
         MemoryUsageLevel, NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows,
         WebViewExtWindows,
@@ -775,17 +767,6 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
             }
             let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
             Some(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n])))
-        }
-    }
-
-    fn ask_yes_no(text: &str) -> bool {
-        unsafe {
-            MessageBoxW(
-                std::ptr::null_mut(),
-                wide(text).as_ptr(),
-                wide("WhatsAppRS update").as_ptr(),
-                MB_YESNO | MB_ICONQUESTION,
-            ) == IDYES
         }
     }
 
@@ -919,7 +900,7 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         let _ = accounts_menu.append(&accts_dir);
         let help_menu = Submenu::new("&Help", true);
         let about = MenuItem::new("&About / version", true, None);
-        let updates = MenuItem::new("Check for &updates", true, None);
+        let updates = MenuItem::new("Check &version and update now", true, None);
         let _ = help_menu.append(&about);
         let _ = help_menu.append(&updates);
         let _ = menu.append(&privacy_menu);
@@ -1053,19 +1034,21 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                 Event::UserEvent(UserEvent::Update(step)) => match step {
                     UpdateStep::Info(t) => info_box(&t),
                     UpdateStep::Offer { source, sha256 } => {
-                        if ask_yes_no(&offer_text(&source)) {
-                            let p = upd_proxy.clone();
-                            start_install(sha256, move |s| {
-                                let _ = p.send_event(UserEvent::Update(s));
-                            });
-                        }
+                        window.set_title(&format!("WhatsAppRS - updating to {} (you have {})", &source[..source.len().min(7)], version_text()));
+                        let p = upd_proxy.clone();
+                        start_install(sha256, move |s| {
+                            let _ = p.send_event(UserEvent::Update(s));
+                        });
                     }
                     UpdateStep::Installed => {
                         info_box("Updated. WhatsAppRS restarts now.");
                         updater::relaunch();
                         *control_flow = ControlFlow::Exit;
                     }
-                    UpdateStep::Failed(e) => info_box(&format!("The update failed: {e}")),
+                    UpdateStep::Failed(e) => {
+                        window.set_title(&title);
+                        info_box(&format!("The update failed: {e}"));
+                    }
                 },
                 Event::UserEvent(ue) => {
                     let id = match ue {

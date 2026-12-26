@@ -76,7 +76,7 @@ Differences from Windows:
 ## Check version and update
 
 - **Version:** **Help > About / version** shows the version and the build it came from (the first 7 characters of the commit).
-- **Update inside the app:** **Help > Check for updates** asks GitHub whether a newer build is published. If there is one, it asks you; on **Yes** it downloads the build, checks its SHA-256 against the published checksum, swaps the program file and restarts. Your sign-in and settings stay. It only checks when you click; it never updates by itself. Needs `curl` (built into Windows 10/11 and macOS; install it on Linux if missing) and a program folder you can write to. Builds are not code-signed, so you trust this repository as the source.
+- **Update inside the app:** **Help > Check version and update now** asks GitHub whether a newer build is published. If there is one, it updates right away without a further question: it downloads the build, checks its SHA-256 against the published checksum, swaps the program file and restarts. Your sign-in and settings stay. It only checks when you click; it never updates by itself. Needs `curl` (built into Windows 10/11 and macOS; install it on Linux if missing) and a program folder you can write to. Builds are not code-signed, so you trust this repository as the source.
 - **Update by hand:** run the install command for your system again.
 - **Latest builds:** the Actions tab of this repository, or the files in `app/bin/`.
 

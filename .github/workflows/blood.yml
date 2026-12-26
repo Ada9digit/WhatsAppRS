@@ -11,38 +11,31 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            bin: whatsapprs
-            dist: WhatsAppWeb-Blood-linux-x86_64
-          - os: macos-latest
-            bin: whatsapprs
-            dist: WhatsAppWeb-Blood-macos-arm64
-          - os: windows-latest
-            bin: whatsapprs.exe
-            dist: WhatsAppWeb-Blood.exe
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - name: Install Blood (Linux, macOS)
-        if: runner.os != 'Windows'
-        run: |
-          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-          sh install.sh --version 0.0.23
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - name: Install Blood (Windows)
-        if: runner.os == 'Windows'
+      - name: Install Blood
         shell: pwsh
         run: |
           Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
           ./install.ps1 -Version 0.0.23
           "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
+      - name: Get the WebView2 header and loader (NuGet Microsoft.Web.WebView2)
+        run: |
+          curl -fsSL -o wv2pkg.zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2739.15
+          mkdir -p third_party/main wv2dll
+          python -c "
+          import zipfile
+          z = zipfile.ZipFile('wv2pkg.zip')
+          open('third_party/main/WebView2.h', 'wb').write(z.read('build/native/include/WebView2.h'))
+          open('wv2dll/WebView2Loader.dll', 'wb').write(z.read('build/native/x64/WebView2Loader.dll'))
+          print('ok')
+          "
+      - name: Interface ids from the header
+        run: python tools/gen_iids.py
       - name: Record the commit this build comes from
         run: |
           printf 'namespace whatsapprs\n\npub const BUILD_ID: str = "%s"\n' "$GITHUB_SHA" > build_id.blood
@@ -54,19 +47,20 @@ jobs:
       - name: Publish into app/bin (checksum next to it)
         run: |
           mkdir -p app/bin
-          cp "${{ matrix.bin }}" "app/bin/${{ matrix.dist }}"
-          if command -v sha256sum >/dev/null; then H=$(sha256sum "app/bin/${{ matrix.dist }}" | cut -d' ' -f1); else H=$(shasum -a 256 "app/bin/${{ matrix.dist }}" | cut -d' ' -f1); fi
-          printf 'source=%s\nsha256=%s' "$GITHUB_SHA" "$H" > "app/bin/${{ matrix.dist }}.info"
+          cp whatsapprs.exe app/bin/WhatsAppWeb-Blood.exe
+          cp wv2dll/WebView2Loader.dll app/bin/WebView2Loader.dll
+          H=$(sha256sum app/bin/WhatsAppWeb-Blood.exe | cut -d' ' -f1)
+          printf 'source=%s\nsha256=%s' "$GITHUB_SHA" "$H" > app/bin/WhatsAppWeb-Blood.exe.info
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "app/bin/${{ matrix.dist }}" "app/bin/${{ matrix.dist }}.info"
+          git add -f app/bin
           if ! git diff --cached --quiet; then
-            git commit -m "Build ${{ matrix.dist }} [skip ci]"
+            git commit -m "Build WhatsAppWeb-Blood.exe [skip ci]"
             git checkout -- build_id.blood
             ok=0
             for i in 1 2 3 4 5; do
               git fetch origin +refs/heads/main:refs/remotes/origin/main
-              if git rebase refs/remotes/origin/main && git push; then ok=1; break; fi
+              if git rebase refs/remotes/origin/main && git push origin HEAD:main; then ok=1; break; fi
               git rebase --abort 2>/dev/null || true
               sleep $((i * 4))
             done

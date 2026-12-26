@@ -1,5 +1,6 @@
 native-host/bin/
-*.exe
 *.msi
 *.zip
-target/
+/whatsapprs
+/whatsapprs.exe
+.blood/

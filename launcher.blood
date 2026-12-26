@@ -3,7 +3,7 @@
 namespace whatsapprs
 
 pub const URL: str = "https://web.whatsapp.com/"
-pub const RAW_BASE: str = "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/blood/bin/"
+pub const RAW_BASE: str = "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/app/bin/"
 
 fn windows() -> bool needs { std.sys.Env } {
     let v = std.sys.Env.var("OS")
@@ -91,7 +91,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
 }
 
 fn asset() -> str needs { std.sys.Env, std.sys.Process } {
-    if windows() { "WhatsAppRS-Blood.exe" } else if mac() { "WhatsAppRS-Blood-macos-arm64" } else { "WhatsAppRS-Blood-linux-x86_64" }
+    if windows() { "WhatsAppRS.exe" } else if mac() { "WhatsAppRS-macos-arm64" } else { "WhatsAppRS-linux-x86_64" }
 }
 
 fn curl() -> std.sys.Command needs { std.sys.Env } {

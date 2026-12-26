@@ -1,12 +1,10 @@
-name: Build Blood app
+name: build
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "blood/**"
-      - ".github/workflows/blood.yml"
+    paths-ignore: ["app/bin/**", "**.md", "docs/**", "assets/**"]
 
 permissions:
   contents: write
@@ -19,13 +17,13 @@ jobs:
         include:
           - os: ubuntu-latest
             bin: whatsapprs
-            dist: WhatsAppRS-Blood-linux-x86_64
+            dist: WhatsAppRS-linux-x86_64
           - os: macos-latest
             bin: whatsapprs
-            dist: WhatsAppRS-Blood-macos-arm64
+            dist: WhatsAppRS-macos-arm64
           - os: windows-latest
             bin: whatsapprs.exe
-            dist: WhatsAppRS-Blood.exe
+            dist: WhatsAppRS.exe
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -37,7 +35,7 @@ jobs:
         run: |
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh --version 0.0.23
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.app/bin" >> "$GITHUB_PATH"
       - name: Install Blood (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -46,27 +44,25 @@ jobs:
           ./install.ps1 -Version 0.0.23
           "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
       - name: Record the commit this build comes from
-        working-directory: blood
         run: |
           printf 'namespace whatsapprs\n\npub const BUILD_ID: str = "%s"\n' "$GITHUB_SHA" > build_id.blood
       - name: Check, test, build
-        working-directory: blood
         run: |
           blood check
           blood test
           blood build
-      - name: Publish into blood/bin (checksum next to it)
+      - name: Publish into app/bin (checksum next to it)
         run: |
-          mkdir -p blood/bin
-          cp "blood/${{ matrix.bin }}" "blood/bin/${{ matrix.dist }}"
-          if command -v sha256sum >/dev/null; then H=$(sha256sum "blood/bin/${{ matrix.dist }}" | cut -d' ' -f1); else H=$(shasum -a 256 "blood/bin/${{ matrix.dist }}" | cut -d' ' -f1); fi
-          printf 'source=%s\nsha256=%s' "$GITHUB_SHA" "$H" > "blood/bin/${{ matrix.dist }}.info"
+          mkdir -p app/bin
+          cp "${{ matrix.bin }}" "app/bin/${{ matrix.dist }}"
+          if command -v sha256sum >/dev/null; then H=$(sha256sum "app/bin/${{ matrix.dist }}" | cut -d' ' -f1); else H=$(shasum -a 256 "app/bin/${{ matrix.dist }}" | cut -d' ' -f1); fi
+          printf 'source=%s\nsha256=%s' "$GITHUB_SHA" "$H" > "app/bin/${{ matrix.dist }}.info"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "blood/bin/${{ matrix.dist }}" "blood/bin/${{ matrix.dist }}.info"
+          git add -f "app/bin/${{ matrix.dist }}" "app/bin/${{ matrix.dist }}.info"
           if ! git diff --cached --quiet; then
             git commit -m "Build ${{ matrix.dist }} [skip ci]"
-            git checkout -- blood/build_id.blood
+            git checkout -- build_id.blood
             ok=0
             for i in 1 2 3 4 5; do
               git fetch origin +refs/heads/main:refs/remotes/origin/main

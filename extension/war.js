@@ -16,7 +16,7 @@
     media: "Blur images and videos",
     messagePreview: "Blur message previews",
     inChatMessages: "Blur messages in the open chat",
-    blurBg: "Blur camera background (new calls)"
+    blurBg: "Blur camera background"
   };
   let cur = {};
   try { cur = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) { cur = {}; }
@@ -73,7 +73,7 @@
     for (const [key, cls] of Object.entries(CLS)) root.classList.toggle(cls, !!cur[key]);
   }
 
-  // Own camera: blur the background when the setting is on at the time the camera starts.
+  // Own camera: always routed through a canvas so the background blur can be switched on and off during a call.
   const blurOn = () => !!cur.blurBg;
   try {
     const md = navigator.mediaDevices;
@@ -81,7 +81,7 @@
     if (gum) {
       md.getUserMedia = async (...a) => {
         let st = await gum(...a);
-        try { if (st.getVideoTracks().length && blurOn()) st = blurStream(st); } catch (_) {}
+        try { if (st.getVideoTracks().length) st = blurStream(st); } catch (_) {}
         return st;
       };
     }
@@ -159,6 +159,11 @@
       cb.onchange = () => { cur[k] = cb.checked; save(); apply(); };
       row.append(cb, document.createTextNode(LABEL[k]));
       box.append(row);
+    }
+    if (window.opener) {
+      // Call window: keep clear of the call controls at the bottom.
+      gear.style.left = "6px"; gear.style.bottom = "auto"; gear.style.top = "6px";
+      box.style.left = "6px"; box.style.bottom = "auto"; box.style.top = "36px";
     }
     gear.onclick = () => { box.style.display = box.style.display === "none" ? "block" : "none"; };
     document.body.append(box, gear);

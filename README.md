@@ -39,7 +39,7 @@ Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood`. To remove everything, 
 ## The menu (gear at the top left of the page)
 
 - **Privacy blur:** contact names, photos, images and videos, message previews, the open chat, and the camera background (applies when a call starts). Hover over a blurred item to reveal it.
-- **Calls:** the call opens in its own window: always on top (on by default), frameless with a drag strip (on by default), and optionally "Slide call window to the side" (it tucks against the nearest screen edge when the mouse leaves and slides out on hover). The switches apply live. Camera, microphone and notifications are allowed without asking each time.
+- **Calls:** the call opens in its own window: always on top (on by default), frameless with a drag strip (on by default) and not snapped by Windows: drag it to any edge, even partly off the screen, and it keeps its size. The switches apply live. Camera, microphone and notifications are allowed without asking each time.
 - **Accounts:** open another account, add one, open the folder. **Help:** version, check and update now.
 - The menu links use a `whatsappweb-blood:` link type registered for the current user (no admin needed).
 

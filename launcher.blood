@@ -138,7 +138,7 @@ fn config_js(profile: str, native: bool) -> str needs { std.sys.Env, std.sys.Fs,
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
-    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"calldock\":${if calldock_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
     cfg
 }
 
@@ -158,14 +158,6 @@ fn calltop_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(
 fn calltop_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let t = try { std.sys.Fs.read_text(calltop_file())? } catch { _ => return true }
     !t.trim().starts_with("0")
-}
-
-fn calldock_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "calldock.txt") }
-
-/// "Slide call window to the side" setting; off unless switched on.
-fn calldock_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let t = try { std.sys.Fs.read_text(calldock_file())? } catch { _ => return false }
-    t.trim().starts_with("1")
 }
 
 fn callframe_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "callframe.txt") }
@@ -256,11 +248,6 @@ pub fn handle_url(url: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.
     if rest == "top/on" || rest == "top/off" {
         try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
         try { std.sys.write_text(calltop_file(), if rest == "top/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
-        return 0u8
-    }
-    if rest == "dock/on" || rest == "dock/off" {
-        try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
-        try { std.sys.write_text(calldock_file(), if rest == "dock/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
         return 0u8
     }
     if rest == "frame/on" || rest == "frame/off" {

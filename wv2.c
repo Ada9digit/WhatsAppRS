@@ -26,7 +26,7 @@ static ICoreWebView2Environment *g_env;
 static ICoreWebView2Controller *g_ctl;
 static ICoreWebView2 *g_wv;
 static wchar_t g_url[1024];
-static wchar_t g_dir[520];     /* settings folder: calltop.txt, callframe.txt, calldock.txt */
+static wchar_t g_dir[520];     /* settings folder: calltop.txt, callframe.txt */
 static wchar_t *g_script;
 static HICON g_icon;
 HRESULT STDAPICALLTYPE SetCurrentProcessExplicitAppUserModelID(PCWSTR);
@@ -76,7 +76,7 @@ typedef struct Pop {
     ICoreWebView2 *wv;
     ICoreWebView2Deferral *def;
     ICoreWebView2NewWindowRequestedEventArgs *args;
-    int top, frameless, dock, ticks, side, out_x, expanded, away, hover, leave;
+    int top, frameless, ticks, moving, sizing, w, h;
     void *ctl_handler, *close_handler;
 } Pop;
 
@@ -93,7 +93,7 @@ static void pop_fit(Pop *p) {
 }
 
 static void pop_apply_flags(Pop *p) {
-    int top = read_flag(L"calltop.txt", 1), fl = read_flag(L"callframe.txt", 1), dock = read_flag(L"calldock.txt", 0);
+    int top = read_flag(L"calltop.txt", 1), fl = read_flag(L"callframe.txt", 1);
     if (top != p->top) {
         SetWindowPos(p->hwnd, top ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         p->top = top;
@@ -104,46 +104,6 @@ static void pop_apply_flags(Pop *p) {
         p->frameless = fl;
         pop_fit(p);
     }
-    p->dock = dock;
-}
-
-/* Slide to the nearest screen edge after the mouse has been away for a while; slide out when the mouse reaches the strip that
- * stays visible, tuck back after it has left (with margins, so it does not flicker). Dragging the window never triggers it. */
-static void pop_move(Pop *p, const RECT *r, int target) {
-    if (r->left == target) return;
-    int step = (target - r->left) / 4;
-    if (step == 0) step = (target > r->left) ? 1 : -1;
-    SetWindowPos(p->hwnd, NULL, r->left + step, r->top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
-}
-
-static void pop_dock(Pop *p) {
-    RECT r; GetWindowRect(p->hwnd, &r);
-    POINT c; GetCursorPos(&c);
-    HMONITOR mon = MonitorFromWindow(p->hwnd, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi; mi.cbSize = sizeof mi; GetMonitorInfoW(mon, &mi);
-    int w = r.right - r.left, down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-    RECT big = r; InflateRect(&big, 30, 30);
-    int inside = PtInRect(&r, c) ? 1 : 0, near_ = PtInRect(&big, c) ? 1 : 0;
-    if (!p->dock) {                       /* switched off: come back out and stay */
-        if (p->side) { pop_move(p, &r, p->out_x); if (r.left == p->out_x) { p->side = 0; p->expanded = 0; } }
-        return;
-    }
-    if (!p->side) {                       /* normal position */
-        if (inside || down || near_) { p->away = 0; return; }
-        if (++p->away < 25) return;       /* about one second away from the window */
-        p->out_x = r.left;
-        p->side = ((r.left + r.right) / 2 >= (mi.rcWork.left + mi.rcWork.right) / 2) ? 1 : 2;
-        p->expanded = 0; p->hover = 0; p->leave = 0;
-    }
-    int docked_x = (p->side == 1) ? mi.rcWork.right - 12 : mi.rcWork.left - w + 12;
-    if (!p->expanded) {                   /* tucked in: wait for the mouse on the visible strip */
-        if (inside && !down) { if (++p->hover >= 4) { p->expanded = 1; p->leave = 0; } } else p->hover = 0;
-        pop_move(p, &r, docked_x);
-    } else {                              /* out: follow a drag, tuck in after the mouse has left */
-        if (down && inside) { p->out_x = r.left; p->leave = 0; return; }
-        if (near_) p->leave = 0; else if (++p->leave >= 20) { p->expanded = 0; p->hover = 0; return; }
-        pop_move(p, &r, p->out_x);
-    }
 }
 
 static LRESULT CALLBACK call_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -153,9 +113,22 @@ static LRESULT CALLBACK call_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TIMER:
         if (p) {
             if (++p->ticks % 25 == 0) pop_apply_flags(p);
-            pop_dock(p);
         }
         return 0;
+    /* No Windows snap: while the window is dragged its size stays what it was, so it can be pushed to any edge
+     * (and partly off the screen) like a picture-in-picture window. Resizing by the edges still works. */
+    case WM_ENTERSIZEMOVE:
+        if (p) { RECT r; GetWindowRect(h, &r); p->w = r.right - r.left; p->h = r.bottom - r.top; p->moving = 1; p->sizing = 0; }
+        break;
+    case WM_SIZING: if (p) p->sizing = 1; break;
+    case WM_EXITSIZEMOVE: if (p) { p->moving = 0; p->sizing = 0; } break;
+    case WM_WINDOWPOSCHANGING:
+        if (p && p->moving && !p->sizing && p->w > 0) {
+            WINDOWPOS *wp = (WINDOWPOS *)l;
+            if (!(wp->flags & SWP_NOSIZE)) { wp->cx = p->w; wp->cy = p->h; }
+        }
+        break;
+    case WM_NCLBUTTONDBLCLK: return 0;   /* a double click on the title must not maximize */
     case WM_CLOSE: DestroyWindow(h); return 0;
     case WM_DESTROY:
         KillTimer(h, 1);
@@ -211,7 +184,6 @@ static HRESULT STDMETHODCALLTYPE new_window(ICoreWebView2NewWindowRequestedEvent
     ICoreWebView2NewWindowRequestedEventArgs_GetDeferral(args, &p->def);
     p->top = read_flag(L"calltop.txt", 1);
     p->frameless = read_flag(L"callframe.txt", 1);
-    p->dock = read_flag(L"calldock.txt", 0);
     HMONITOR mon = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi; mi.cbSize = sizeof mi; GetMonitorInfoW(mon, &mi);
     int w = 480, h = 700, x = mi.rcWork.left + (mi.rcWork.right - mi.rcWork.left - w) / 2, y = mi.rcWork.top + (mi.rcWork.bottom - mi.rcWork.top - h) / 2;

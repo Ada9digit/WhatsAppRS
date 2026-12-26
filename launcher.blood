@@ -139,7 +139,7 @@ fn ext_write(d: str, profile: str) -> bool needs { std.sys.Env, std.sys.Fs, std.
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
-    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
     try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return false }
     try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return false }
     try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return false }
@@ -154,11 +154,19 @@ fn calltop_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     !t.trim().starts_with("0")
 }
 
+fn callframe_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "callframe.txt") }
+
+/// "Frameless call window" setting; on unless switched off.
+fn callframe_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let t = try { std.sys.Fs.read_text(callframe_file())? } catch { _ => return true }
+    !t.trim().starts_with("0")
+}
+
 /// Windows: a small hidden PowerShell loop that keeps the "WhatsApp call" window above everything while the setting is on.
 /// One copy only (named mutex); it ends by itself after two minutes with no WhatsApp window.
 fn start_topper() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let ps = std.path.join(log_path(), "calltop.ps1")
-    let script = "$$m = New-Object System.Threading.Mutex($$false, 'WhatsAppWebBloodTopper')\r\nif (-not $$m.WaitOne(0)) { exit }\r\nAdd-Type @'\r\nusing System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;\r\npublic class WT {\r\n  delegate bool EP(IntPtr h, IntPtr l);\r\n  [DllImport(\"user32.dll\")] static extern bool EnumWindows(EP p, IntPtr l);\r\n  [DllImport(\"user32.dll\")] static extern bool IsWindowVisible(IntPtr h);\r\n  [DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);\r\n  [DllImport(\"user32.dll\")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);\r\n  public static int Apply(bool top) {\r\n    int seen = 0;\r\n    EnumWindows((h, l) => { if (!IsWindowVisible(h)) return true; var sb = new StringBuilder(256); GetWindowText(h, sb, 256); var t = sb.ToString();\r\n      if (t.ToLower().Contains(\"whatsapp\")) { seen++; if (t.StartsWith(\"WhatsApp call\")) SetWindowPos(h, new IntPtr(top ? -1 : -2), 0, 0, 0, 0, 0x13); }\r\n      return true; }, IntPtr.Zero);\r\n    return seen;\r\n  }\r\n}\r\n'@\r\n$$brand = $$false\r\ntry {\r\nAdd-Type @'\r\nusing System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;\r\npublic class WB {\r\n  delegate bool EP(IntPtr h, IntPtr l);\r\n  [DllImport(\"user32.dll\")] static extern bool EnumWindows(EP p, IntPtr l);\r\n  [DllImport(\"user32.dll\")] static extern bool IsWindowVisible(IntPtr h);\r\n  [DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);\r\n  [DllImport(\"user32.dll\", CharSet=CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr i, string n, uint t, int cx, int cy, uint f);\r\n  [DllImport(\"user32.dll\")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);\r\n  [StructLayout(LayoutKind.Sequential, Pack=4)] struct PK { public Guid f; public uint p; }\r\n  [StructLayout(LayoutKind.Explicit, Size=24)] struct PV { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; }\r\n  [ComImport, Guid(\"886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99\"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]\r\n  interface IPS { int GetCount(out uint c); int GetAt(uint i, out PK k); int GetValue(ref PK k, out PV v); int SetValue(ref PK k, ref PV v); int Commit(); }\r\n  [DllImport(\"shell32.dll\")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid r, out IPS ps);\r\n  static HashSet<long> done = new HashSet<long>();\r\n  public static void Brand(string ico, string id) {\r\n    IntPtr big = LoadImage(IntPtr.Zero, ico, 1, 32, 32, 0x10), small = LoadImage(IntPtr.Zero, ico, 1, 16, 16, 0x10);\r\n    EnumWindows((h, l) => { if (!IsWindowVisible(h) || done.Contains(h.ToInt64())) return true; var sb = new StringBuilder(256); GetWindowText(h, sb, 256);\r\n      if (sb.ToString().ToLower().Contains(\"whatsapp\")) { done.Add(h.ToInt64());\r\n        SendMessage(h, 0x80, new IntPtr(1), big); SendMessage(h, 0x80, IntPtr.Zero, small);\r\n        try { Guid g = new Guid(\"886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99\"); IPS ps; if (SHGetPropertyStoreForWindow(h, ref g, out ps) == 0) { PK k = new PK(); k.f = new Guid(\"9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3\"); k.p = 5; PV v = new PV(); v.vt = 31; v.p = Marshal.StringToCoTaskMemUni(id); ps.SetValue(ref k, ref v); ps.Commit(); } } catch {}\r\n      }\r\n      return true; }, IntPtr.Zero);\r\n  }\r\n}\r\n'@\r\n$$brand = $$true\r\n} catch {}\r\n$$idle = 0\r\nwhile ($$idle -lt 240) {\r\n  $$on = $$true\r\n  try { if ((Get-Content -Raw $$args[0]).Trim().StartsWith('0')) { $$on = $$false } } catch {}\r\n  if ($$brand -and $$args[1]) { try { [WB]::Brand($$args[1], 'WhatsAppWebBlood.App') } catch {} }\r\n  if ([WT]::Apply($$on) -gt 0) { $$idle = 0 } else { $$idle++ }\r\n  Start-Sleep -Milliseconds 500\r\n}\r\n"
+    let script = CALLTOP_PS
     try { std.sys.write_text(ps.clone(), script)? } catch { _ => return }
     let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
     let raw = "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${calltop_file()}\" \"${ensure_icon()}\""
@@ -222,6 +230,12 @@ pub fn handle_url(url: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         if windows() { start_topper() }
         return 0u8
     }
+    if rest == "frame/on" || rest == "frame/off" {
+        try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
+        try { std.sys.write_text(callframe_file(), if rest == "frame/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
+        if windows() { start_topper() }
+        return 0u8
+    }
     if rest == "folder" {
         let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
         let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, "start \"\" \"${log_path()}\""))? } catch { _ => return 2u8 }
@@ -250,6 +264,8 @@ pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     say("browser: ${if b.len() == 0u64 { "NOT FOUND (set WA_BROWSER to the full path of brave.exe, chrome.exe or msedge.exe)" } else { b.clone() }}")
     say("data folder: ${data_dir(profile.clone())}")
     say("extension: ${ext_dir(profile.clone())}")
+    let te = try { std.sys.Fs.read_text(std.path.join(log_path(), "top-error.txt"))? } catch { _ => "" }
+    say("window helper: ${if te.len() == 0u64 { "no errors recorded" } else { te }}")
     say("log file: ${std.path.join(log_path(), "launch.log")}")
     say("build: ${if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID }}")
     if b.len() == 0u64 { 3u8 } else { 0u8 }

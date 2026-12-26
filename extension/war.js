@@ -187,6 +187,13 @@
       tcb.onchange = () => { location.href = "whatsappweb-blood:top/" + (tcb.checked ? "on" : "off"); };
       trow.append(tcb, document.createTextNode("Call window always on top"));
       box.append(trow);
+      const frow = document.createElement("label");
+      frow.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
+      const fcb = document.createElement("input");
+      fcb.type = "checkbox"; fcb.checked = !!W.callframe; fcb.style.marginRight = "8px";
+      fcb.onchange = () => { location.href = "whatsappweb-blood:frame/" + (fcb.checked ? "on" : "off"); };
+      frow.append(fcb, document.createTextNode("Frameless call window (drag the top strip)"));
+      box.append(frow);
       box.append(head("Accounts"));
       for (const n of (W.accounts || [])) {
         if (n === W.profile) { const t = document.createElement("div"); t.textContent = n + " (this window)"; t.style.whiteSpace = "nowrap"; box.append(t); }

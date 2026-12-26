@@ -62,7 +62,7 @@ Found automatically, in this order: Chromium family (Edge, Chrome incl. Beta/Dev
 
 ## The menu (gear at the top left of the page)
 
-On Windows the gear also lists: Calls, "Call window always on top" (on by default; a small hidden PowerShell helper keeps the "WhatsApp call" window above everything); Reload; Accounts (open another account, add one, open the accounts folder); Help (version, "Check version and update now"). The program registers a `whatsappweb-blood:` link type for the current user (no admin needed) so these items can start it. The first click may ask the browser to allow opening WhatsAppWeb-Blood: tick "always allow".
+On Windows the gear also lists: Calls, "Call window always on top" and "Frameless call window" (both on by default; frameless removes the title bar and you drag the top strip to move it; a small hidden PowerShell helper keeps the "WhatsApp call" window above everything); Reload; Accounts (open another account, add one, open the accounts folder); Help (version, "Check version and update now"). The program registers a `whatsappweb-blood:` link type for the current user (no admin needed) so these items can start it. The first click may ask the browser to allow opening WhatsAppWeb-Blood: tick "always allow".
 
 ## Not in this version
 

@@ -34,6 +34,23 @@ fn works(prog: str) -> bool needs { std.sys.Process } {
     o.status is .Code { code } && code == 0u8
 }
 
+/// Windows: the path Windows itself has on record for a program (Start menu "App Paths"), whatever drive or folder it was installed to.
+fn reg_exe(exe: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+    for hive in ["HKLM", "HKCU"] {
+        let raw = "reg query \"${hive}\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\${exe}\" /ve"
+        let o = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec.clone(), raw))? } catch { _ => continue }
+        for line in o.stdout.lines() {
+            let parts = line.split("REG_SZ")
+            if parts.len() == 2u64 {
+                let p = parts[1u64].trim().clone()
+                if p.ends_with(".exe") && exists(p.clone()) { return p }
+            }
+        }
+    }
+    ""
+}
+
 /// The browser to wrap: Edge first, then Chrome/Chromium. Empty when none is found.
 pub fn find_browser() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     if windows() {
@@ -41,6 +58,14 @@ pub fn find_browser() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } 
         let pf = env_or("ProgramFiles", "C:\\Program Files")
         for p in ["${pf86}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Google\\Chrome\\Application\\chrome.exe", "${pf86}\\Google\\Chrome\\Application\\chrome.exe"] {
             if exists(p.clone()) { return p.clone() }
+        }
+        let la = env_or("LOCALAPPDATA", "C:\\Users\\Default\\AppData\\Local")
+        for p in ["${la}\\Microsoft\\Edge\\Application\\msedge.exe", "${la}\\Google\\Chrome\\Application\\chrome.exe", "${pf}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe", "${la}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"] {
+            if exists(p.clone()) { return p.clone() }
+        }
+        for e in ["msedge.exe", "chrome.exe", "brave.exe"] {
+            let r = reg_exe(e)
+            if r.len() > 0u64 { return r }
         }
         return ""
     }
@@ -98,7 +123,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     let b = find_browser()
     if b.len() == 0u64 {
         note("browser not found")
-        say("Microsoft Edge (or Chrome) was not found. Install Edge from https://www.microsoft.com/edge")
+        say("Microsoft Edge, Chrome or Brave was not found. WebView2 alone cannot show a window; install Edge from https://www.microsoft.com/edge")
         return 3u8
     }
     let dir = data_dir(profile.clone())

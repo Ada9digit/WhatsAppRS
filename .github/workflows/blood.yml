@@ -44,6 +44,10 @@ jobs:
           blood check
           blood test
           blood build
+      - name: Put the logo into the program (rcedit)
+        run: |
+          curl -fsSL -o rcedit.exe https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe
+          ./rcedit.exe whatsapprs.exe --set-icon assets/icon.ico --set-version-string FileDescription "WhatsAppWeb-Blood" --set-version-string ProductName "WhatsAppWeb-Blood"
       - name: Publish into app/bin (checksum next to it)
         run: |
           mkdir -p app/bin

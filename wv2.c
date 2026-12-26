@@ -29,6 +29,7 @@ static wchar_t g_url[1024];
 static wchar_t g_dir[520];     /* settings folder: calltop.txt, callframe.txt, calldock.txt */
 static wchar_t *g_script;
 static HICON g_icon;
+HRESULT STDAPICALLTYPE SetCurrentProcessExplicitAppUserModelID(PCWSTR);
 
 static int utf8_to_wide(const uint8_t *s, size_t n, wchar_t *out, int cap) {
     if (n == 0) { out[0] = 0; return 0; }
@@ -73,7 +74,7 @@ typedef struct Pop {
     ICoreWebView2 *wv;
     ICoreWebView2Deferral *def;
     ICoreWebView2NewWindowRequestedEventArgs *args;
-    int top, frameless, dock, ticks, side, out_x;
+    int top, frameless, dock, ticks, side, out_x, expanded, away, hover, leave;
     void *ctl_handler, *close_handler;
 } Pop;
 
@@ -104,28 +105,42 @@ static void pop_apply_flags(Pop *p) {
     p->dock = dock;
 }
 
-/* Slide to the nearest screen edge when the mouse leaves, back out when it comes to the strip that stays visible. */
+/* Slide to the nearest screen edge after the mouse has been away for a while; slide out when the mouse reaches the strip that
+ * stays visible, tuck back after it has left (with margins, so it does not flicker). Dragging the window never triggers it. */
+static void pop_move(Pop *p, const RECT *r, int target) {
+    if (r->left == target) return;
+    int step = (target - r->left) / 4;
+    if (step == 0) step = (target > r->left) ? 1 : -1;
+    SetWindowPos(p->hwnd, NULL, r->left + step, r->top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+}
+
 static void pop_dock(Pop *p) {
     RECT r; GetWindowRect(p->hwnd, &r);
     POINT c; GetCursorPos(&c);
     HMONITOR mon = MonitorFromWindow(p->hwnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi; mi.cbSize = sizeof mi; GetMonitorInfoW(mon, &mi);
-    int w = r.right - r.left, inside = PtInRect(&r, c) ? 1 : 0, down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-    int target = r.left;
-    if (!p->dock) {
-        if (p->side) { target = p->out_x; if (r.left == target) p->side = 0; } else return;
-    } else if (!p->side) {
-        if (inside || down) return;
+    int w = r.right - r.left, down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    RECT big = r; InflateRect(&big, 30, 30);
+    int inside = PtInRect(&r, c) ? 1 : 0, near_ = PtInRect(&big, c) ? 1 : 0;
+    if (!p->dock) {                       /* switched off: come back out and stay */
+        if (p->side) { pop_move(p, &r, p->out_x); if (r.left == p->out_x) { p->side = 0; p->expanded = 0; } }
+        return;
+    }
+    if (!p->side) {                       /* normal position */
+        if (inside || down || near_) { p->away = 0; return; }
+        if (++p->away < 25) return;       /* about one second away from the window */
         p->out_x = r.left;
         p->side = ((r.left + r.right) / 2 >= (mi.rcWork.left + mi.rcWork.right) / 2) ? 1 : 2;
-        target = (p->side == 1) ? mi.rcWork.right - 12 : mi.rcWork.left - w + 12;
-    } else {
-        target = inside ? p->out_x : ((p->side == 1) ? mi.rcWork.right - 12 : mi.rcWork.left - w + 12);
+        p->expanded = 0; p->hover = 0; p->leave = 0;
     }
-    if (r.left != target) {
-        int step = (target - r.left) / 3;
-        if (step == 0) step = (target > r.left) ? 1 : -1;
-        SetWindowPos(p->hwnd, NULL, r.left + step, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    int docked_x = (p->side == 1) ? mi.rcWork.right - 12 : mi.rcWork.left - w + 12;
+    if (!p->expanded) {                   /* tucked in: wait for the mouse on the visible strip */
+        if (inside && !down) { if (++p->hover >= 4) { p->expanded = 1; p->leave = 0; } } else p->hover = 0;
+        pop_move(p, &r, docked_x);
+    } else {                              /* out: follow a drag, tuck in after the mouse has left */
+        if (down && inside) { p->out_x = r.left; p->leave = 0; return; }
+        if (near_) p->leave = 0; else if (++p->leave >= 20) { p->expanded = 0; p->hover = 0; return; }
+        pop_move(p, &r, p->out_x);
     }
 }
 
@@ -135,7 +150,7 @@ static LRESULT CALLBACK call_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SIZE: if (p) pop_fit(p); return 0;
     case WM_TIMER:
         if (p) {
-            if (++p->ticks % 12 == 0) pop_apply_flags(p);
+            if (++p->ticks % 25 == 0) pop_apply_flags(p);
             pop_dock(p);
         }
         return 0;
@@ -299,9 +314,19 @@ static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandlerVtbl env_vtbl =
     release_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, env_done };
 static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler env_handler = { &env_vtbl };
 
+static void mem_level(int low) {
+    if (!g_wv) return;
+    ICoreWebView2_19 *w19 = NULL;
+    if (SUCCEEDED(ICoreWebView2_QueryInterface(g_wv, &WV2_IID_WebView19, (void **)&w19)) && w19) {
+        ICoreWebView2_19_put_MemoryUsageTargetLevel(w19, low ? COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW : COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
+        ICoreWebView2_19_Release(w19);
+    }
+}
+
 static LRESULT CALLBACK wv2_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
-    case WM_SIZE: fit(); return 0;
+    case WM_SIZE: mem_level(w == SIZE_MINIMIZED); fit(); return 0;
+    case WM_ACTIVATE: mem_level(LOWORD(w) == WA_INACTIVE && IsIconic(h)); break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, m, w, l);
@@ -341,7 +366,9 @@ int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t ic
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
     g_inst = GetModuleHandleW(NULL);
-    g_icon = icon_n ? (HICON)LoadImageW(NULL, wi, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE) : NULL;
+    SetCurrentProcessExplicitAppUserModelID(L"Ada9digit.WhatsAppWebBlood");
+    g_icon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE);   /* embedded in the program */
+    if (!g_icon && icon_n) g_icon = (HICON)LoadImageW(NULL, wi, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
     WNDCLASSW wc = {0};
     wc.lpfnWndProc = wv2_proc;
     wc.hInstance = g_inst;
@@ -361,6 +388,8 @@ int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t ic
     if (!g_hwnd) return -3;
     if (g_icon) { SendMessageW(g_hwnd, WM_SETICON, ICON_BIG, (LPARAM)g_icon); SendMessageW(g_hwnd, WM_SETICON, ICON_SMALL, (LPARAM)g_icon); }
 
+    SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+        L"--disable-features=msSmartScreenProtection,Translate,msEdgeShoppingUI,msEdgeSpeedreader --disable-background-networking --disable-component-update");
     HRESULT hr = create(NULL, data_n ? wd : NULL, NULL, &env_handler);
     if (FAILED(hr)) return -12;
     MSG msg;

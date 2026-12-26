@@ -66,9 +66,13 @@ jobs:
           git add -f "blood/bin/${{ matrix.dist }}" "blood/bin/${{ matrix.dist }}.info"
           if ! git diff --cached --quiet; then
             git commit -m "Build ${{ matrix.dist }} [skip ci]"
+            git checkout -- blood/build_id.blood
+            ok=0
             for i in 1 2 3 4 5; do
               git fetch origin +refs/heads/main:refs/remotes/origin/main
-              git rebase refs/remotes/origin/main && git push && break
+              if git rebase refs/remotes/origin/main && git push; then ok=1; break; fi
+              git rebase --abort 2>/dev/null || true
               sleep $((i * 4))
             done
+            [ "$ok" = 1 ] || exit 1
           fi

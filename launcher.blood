@@ -131,15 +131,21 @@ fn log_path() -> str needs { std.sys.Env, std.sys.Process } {
     std.path.parent(data_dir("x")) catch { _ => "." }
 }
 
-/// Writes the extension for one account into its own folder (with that account's menu data) and returns the folder ("" on failure).
-fn ext_write(d: str, profile: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return false }
+/// The per-account menu data the page script reads (accounts, version, settings).
+fn config_js(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let t = try { std.sys.Fs.read_text(std.path.join(log_path(), "profiles.txt"))? } catch { _ => "" }
     let names = parse_profiles(t)
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
     let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    cfg
+}
+
+/// Writes the extension for one account into its own folder (with that account's menu data) and returns the folder ("" on failure).
+fn ext_write(d: str, profile: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return false }
+    let cfg = config_js(profile.clone())
     try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return false }
     try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return false }
     try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return false }
@@ -189,6 +195,32 @@ fn firefox_profile(dir: str, profile: str) needs { std.sys.Env, std.sys.Fs, std.
     let _ = try { std.sys.write_text(std.path.join(dir, "user.js"), prefs)? } catch { _ => () }
 }
 
+/// WebView2 window for one account (Windows): the same page script as the extension, injected natively. Blocks until closed.
+pub fn host(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let dir = std.path.join(data_dir(profile.clone()), "wv2")
+    try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => { say("Cannot create ${dir}")
+        return 4u8 } }
+    if windows() { register_protocol()
+        start_topper() }
+    let script = "${config_js(profile.clone())}\n${EXT_WAR_JS}"
+    let ico = if windows() { ensure_icon() } else { "" }
+    note("wv2 host ${profile} data=${dir}")
+    let rc = Wv2.run(std.bytes.of_str("WhatsAppWeb-Blood"), std.bytes.of_str(ico), std.bytes.of_str(URL), std.bytes.of_str(dir), std.bytes.of_str(script))
+    note("wv2 host exit ${rc}")
+    if rc < 0 { say("The WebView2 window could not start (code ${rc}).")
+        return 5u8 }
+    0u8
+}
+
+/// Windows: start the WebView2 window as its own program instance so the console that started us is free again.
+fn spawn_host(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let me = try { std.sys.Process.self_path()? } catch { _ => return 5u8 }
+    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+    let raw = "start \"\" \"${me}\" host --profile \"${profile}\""
+    let r = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return 5u8 }
+    if code0(r) { 0u8 } else { 5u8 }
+}
+
 /// Windows: teach Windows that `whatsappweb-blood:` links open this program (the menu in the page uses them). Per user, no admin needed.
 fn register_protocol() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let me = try { std.sys.Process.self_path()? } catch { _ => return }
@@ -212,7 +244,7 @@ fn run_with_box(cmd: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
 fn unescape(t: str) -> str { t.replace("%20", " ") }
 
 /// A `whatsappweb-blood:<action>` link from the in-page menu.
-pub fn handle_url(url: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+pub fn handle_url(url: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let rest = unescape(url[18u64..url.len()].clone())
     if rest.starts_with("account/") {
         let c = clean_profile(rest[8u64..rest.len()].clone())
@@ -275,7 +307,9 @@ pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
 }
 
 /// Start the browser so this program can exit. Windows goes through `cmd /c start`, the dependable way to open a GUI program detached.
-pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+pub fn launch(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    // Windows with the WebView2 Runtime: our own window. WA_BROWSER set: always the browser route.
+    if windows() && env_or("WA_BROWSER", "").len() == 0u64 && Wv2.available() == 1 { return spawn_host(profile) }
     let b = find_browser()
     if b.len() == 0u64 {
         note("browser not found")

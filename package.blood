@@ -5,7 +5,7 @@ Package {
     entry: "whatsapprs.main"
     ffi: Ffi {
         symbols: ["wv2_*"]
-        common: Link { c_sources: ["wv2.c"] }
+        common: Link { c_sources: ["wv2.c"], include_dirs: ["third_party/webview2"] }
         windows: Link { libs: ["user32", "gdi32", "ole32", "shell32", "kernel32"] }
     }
 }

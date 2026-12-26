@@ -2,6 +2,7 @@
 // Loaded as a content script (world MAIN) into the WhatsAppWeb-Blood window only. ASCII only.
 (() => {
   "use strict";
+  if (window.top !== window) return; // the native host injects into every frame
   const KEY = "war-settings";
   const CLS = {
     contactNames: "war-hide-contact-names",

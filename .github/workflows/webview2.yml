@@ -23,6 +23,17 @@ jobs:
           Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
           ./install.ps1 -Version 0.0.23
           "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
+      - name: Get the WebView2 header and loader (NuGet Microsoft.Web.WebView2)
+        run: |
+          curl -fsSL -o wv2pkg.zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2739.15
+          mkdir -p third_party/webview2 wv2dll
+          python -c "
+          import zipfile
+          z = zipfile.ZipFile('wv2pkg.zip')
+          open('third_party/webview2/WebView2.h', 'wb').write(z.read('build/native/include/WebView2.h'))
+          open('wv2dll/WebView2Loader.dll', 'wb').write(z.read('build/native/x64/WebView2Loader.dll'))
+          print('ok')
+          "
       - name: Record the commit this build comes from
         run: |
           printf 'namespace whatsapprs\n\npub const BUILD_ID: str = "%s"\n' "$GITHUB_SHA" > build_id.blood
@@ -35,6 +46,7 @@ jobs:
         run: |
           mkdir -p app/bin/wv2
           cp whatsapprs.exe app/bin/wv2/WhatsAppWeb-Blood.exe
+          cp wv2dll/WebView2Loader.dll app/bin/wv2/WebView2Loader.dll
           H=$(sha256sum app/bin/wv2/WhatsAppWeb-Blood.exe | cut -d' ' -f1)
           printf 'source=%s\nsha256=%s' "$GITHUB_SHA" "$H" > app/bin/wv2/WhatsAppWeb-Blood.exe.info
           git config user.name "github-actions[bot]"

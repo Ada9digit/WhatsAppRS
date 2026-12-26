@@ -196,7 +196,7 @@ pub fn parse_info(text: str) -> Option<(str, str)> {
     let h = info_value(text, "sha256")
     if s is .Some(src) {
         if h is .Some(hash) {
-            if is_hex(src.clone(), 40u64) && is_hex(hash.clone(), 64u64) { return .Some((lower(src), lower(hash))) }
+            if (is_hex(src.clone(), 40u64) || is_hex(src.clone(), 64u64)) && is_hex(hash.clone(), 64u64) { return .Some((lower(src), lower(hash))) }
         }
     }
     .None

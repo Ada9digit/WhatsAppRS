@@ -73,6 +73,10 @@ Differences from Windows:
 - Several accounts: on macOS each extra account needs macOS 14 or newer (older systems share one sign-in). Linux and Windows have no such limit.
 - Data is stored in `~/.local/share/WhatsAppRS` (Linux) or `~/Library/Application Support/WhatsAppRS` (macOS). Extensions are Windows-only.
 
+## Blood port (experimental)
+
+The pure logic (navigation rules, profiles, download names, dock geometry, update-info parsing) is also written in [Blood](https://github.com/anomalyco/blood) in `blood/`, with tests (`cd blood && blood test`). The program itself stays Rust: Blood has no WebView2 or window bindings yet.
+
 ## Check version and update
 
 - **Version:** **Help > About / version** shows the version and the build it came from (the first 7 characters of the commit).

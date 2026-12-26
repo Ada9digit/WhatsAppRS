@@ -26,11 +26,11 @@ jobs:
       - name: Get the WebView2 header and loader (NuGet Microsoft.Web.WebView2)
         run: |
           curl -fsSL -o wv2pkg.zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2739.15
-          mkdir -p third_party/main wv2dll
+          mkdir -p third_party/webview2 wv2dll
           python -c "
           import zipfile
           z = zipfile.ZipFile('wv2pkg.zip')
-          open('third_party/main/WebView2.h', 'wb').write(z.read('build/native/include/WebView2.h'))
+          open('third_party/webview2/WebView2.h', 'wb').write(z.read('build/native/include/WebView2.h'))
           open('wv2dll/WebView2Loader.dll', 'wb').write(z.read('build/native/x64/WebView2Loader.dll'))
           print('ok')
           "

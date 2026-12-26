@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/icon-256.png" width="128" alt="WhatsAppRS logo"></p>
 
-# WhatsAppRS
+# WhatsAppWeb-Blood
 
 **WhatsApp Web in its own window, one private profile per account. Written in [Blood](https://github.com/anomalyco/blood).**
 

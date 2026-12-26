@@ -116,16 +116,18 @@ static LRESULT CALLBACK wv2_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
+/* 1 ready; -1 WebView2Loader.dll not found next to the program; -2 loader without the expected function;
+ * -3 no WebView2 Runtime installed (or it could not be queried). */
 int wv2_available(void) {
     HMODULE dll = LoadLibraryW(L"WebView2Loader.dll");
-    if (!dll) return 0;
+    if (!dll) return -1;
     PFN_Version v = (PFN_Version)GetProcAddress(dll, "GetAvailableCoreWebView2BrowserVersionString");
-    if (!v) return 0;
+    if (!v) return -2;
     LPWSTR ver = NULL;
     HRESULT hr = v(NULL, &ver);
     int ok = SUCCEEDED(hr) && ver && ver[0];
     if (ver) CoTaskMemFree(ver);
-    return ok;
+    return ok ? 1 : -3;
 }
 
 int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t icon_n, const uint8_t *url, size_t url_n,
@@ -164,7 +166,7 @@ int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t ic
     return (int)msg.wParam;
 }
 #else
-int wv2_available(void) { return 0; }
+int wv2_available(void) { return -4; /* not Windows */ }
 int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t icon_n, const uint8_t *url, size_t url_n,
             const uint8_t *data, size_t data_n, const uint8_t *script, size_t script_n) {
     (void)title; (void)title_n; (void)icon; (void)icon_n; (void)url; (void)url_n; (void)data; (void)data_n; (void)script; (void)script_n;

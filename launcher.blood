@@ -293,11 +293,13 @@ fn note(t: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
 }
 
 /// What `doctor` prints: which browser was found, where the data goes, the exact command line.
-pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+pub fn doctor(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let b = find_browser()
     say("system: ${if windows() { "windows" } else if mac() { "macos" } else { "linux" }}")
     say("browser: ${if b.len() == 0u64 { "NOT FOUND (set WA_BROWSER to the full path of brave.exe, chrome.exe or msedge.exe)" } else { b.clone() }}")
     say("data folder: ${data_dir(profile.clone())}")
+    let wa = Wv2.available()
+    say("webview2: ${if wa == 1 { "ready (the program opens its own window)" } else if wa == -1 { "WebView2Loader.dll is not next to the program" } else if wa == -2 { "WebView2Loader.dll is not the expected one" } else if wa == -3 { "WebView2 Runtime is not installed" } else { "not available" }}")
     say("extension: ${ext_dir(profile.clone())}")
     let te = try { std.sys.Fs.read_text(std.path.join(log_path(), "top-error.txt"))? } catch { _ => "" }
     say("window helper: ${if te.len() == 0u64 { "no errors recorded" } else { te }}")

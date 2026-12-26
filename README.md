@@ -18,7 +18,7 @@
 
 ### Windows
 
-Open **Command Prompt** (Win+R, type `cmd`) and paste this one line. It makes a `WhatsAppRS` folder in your user folder, downloads the program and starts it:
+Open **Command Prompt** (Win+R, type `cmd`) and paste this one line. It makes a `WhatsAppWeb-Blood` folder in your user folder, downloads the program and starts it:
 
 ```cmd
 mkdir %USERPROFILE%\WhatsAppWeb-Blood & cd /d %USERPROFILE%\WhatsAppWeb-Blood & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppWeb-Blood.exe & WhatsAppWeb-Blood.exe
@@ -29,9 +29,9 @@ Needs Windows 10/11 and Microsoft Edge (already part of Windows).
 ### Linux / macOS
 
 ```sh
-mkdir -p ~/WhatsAppRS && cd ~/WhatsAppRS
+mkdir -p ~/WhatsAppWeb-Blood && cd ~/WhatsAppWeb-Blood
 curl -L -o WhatsAppWeb-Blood https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppWeb-Blood-linux-x86_64   # macOS (Apple Silicon): WhatsAppWeb-Blood-macos-arm64
-chmod +x WhatsAppRS && ./WhatsAppRS
+chmod +x WhatsAppWeb-Blood && ./WhatsAppWeb-Blood
 ```
 
 Needs Edge, Chrome or Chromium installed.
@@ -39,13 +39,13 @@ Needs Edge, Chrome or Chromium installed.
 ## Use
 
 ```
-WhatsAppRS                        start (default account)
-WhatsAppRS --profile "Account 2"  start another account, with its own sign-in
-WhatsAppRS update                 check for a newer build and install it (SHA-256 checked)
-WhatsAppRS version                commit this build comes from
+WhatsAppWeb-Blood                        start (default account)
+WhatsAppWeb-Blood --profile "Account 2"  start another account, with its own sign-in
+WhatsAppWeb-Blood update                 check for a newer build and install it (SHA-256 checked)
+WhatsAppWeb-Blood version                commit this build comes from
 ```
 
-Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood\edge-<account>` (Linux `~/.local/share/WhatsAppRS`, macOS `~/Library/Application Support/WhatsAppRS`). To remove everything, delete that folder and the program.
+Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood\edge-<account>` (Linux `~/.local/share/WhatsAppWeb-Blood`, macOS `~/Library/Application Support/WhatsAppWeb-Blood`). To remove everything, delete that folder and the program.
 
 ## Not in this version
 

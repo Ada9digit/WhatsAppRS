@@ -58,15 +58,15 @@ pub fn find_browser() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } 
 
 /// Where this account's browser data lives (separate from the Rust version's WebView2 data).
 pub fn data_dir(profile: str) -> str needs { std.sys.Env, std.sys.Process } {
-    let base = if windows() { std.path.join(env_or("LOCALAPPDATA", "."), "WhatsAppRS") }
-        else if mac() { std.path.join(env_or("HOME", "."), "Library/Application Support/WhatsAppRS") }
-        else { std.path.join(env_or("HOME", "."), ".local/share/WhatsAppRS") }
+    let base = if windows() { std.path.join(env_or("LOCALAPPDATA", "."), "WhatsAppWeb-Blood") }
+        else if mac() { std.path.join(env_or("HOME", "."), "Library/Application Support/WhatsAppWeb-Blood") }
+        else { std.path.join(env_or("HOME", "."), ".local/share/WhatsAppWeb-Blood") }
     std.path.join(base, "edge-${profile}")
 }
 
 /// Browser arguments for one account window.
 pub fn browser_args(profile: str, dir: str) -> Vec<str> {
-    ["--app=${URL}", "--user-data-dir=${dir}", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppRS-${profile}"]
+    ["--app=${URL}", "--user-data-dir=${dir}", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppWeb-Blood-${profile}"]
 }
 
 fn log_path() -> str needs { std.sys.Env, std.sys.Process } {

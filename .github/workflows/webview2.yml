@@ -34,6 +34,8 @@ jobs:
           open('wv2dll/WebView2Loader.dll', 'wb').write(z.read('build/native/x64/WebView2Loader.dll'))
           print('ok')
           "
+      - name: Interface ids from the header
+        run: python tools/gen_iids.py
       - name: Record the commit this build comes from
         run: |
           printf 'namespace whatsapprs\n\npub const BUILD_ID: str = "%s"\n' "$GITHUB_SHA" > build_id.blood

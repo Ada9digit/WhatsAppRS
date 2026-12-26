@@ -132,20 +132,20 @@ fn log_path() -> str needs { std.sys.Env, std.sys.Process } {
 }
 
 /// The per-account menu data the page script reads (accounts, version, settings).
-fn config_js(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+fn config_js(profile: str, native: bool) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let t = try { std.sys.Fs.read_text(std.path.join(log_path(), "profiles.txt"))? } catch { _ => "" }
     let names = parse_profiles(t)
     let list = "["
     for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
     let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
-    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"calltop\":${if calltop_on() { "true" } else { "false" }},\"callframe\":${if callframe_on() { "true" } else { "false" }},\"calldock\":${if calldock_on() { "true" } else { "false" }},\"native\":${if native { "true" } else { "false" }},\"protocol\":${if windows() { "true" } else { "false" }}};\n"
     cfg
 }
 
 /// Writes the extension for one account into its own folder (with that account's menu data) and returns the folder ("" on failure).
 fn ext_write(d: str, profile: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return false }
-    let cfg = config_js(profile.clone())
+    let cfg = config_js(profile.clone(), false)
     try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return false }
     try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return false }
     try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return false }
@@ -160,26 +160,20 @@ fn calltop_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     !t.trim().starts_with("0")
 }
 
+fn calldock_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "calldock.txt") }
+
+/// "Slide call window to the side" setting; off unless switched on.
+fn calldock_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let t = try { std.sys.Fs.read_text(calldock_file())? } catch { _ => return false }
+    t.trim().starts_with("1")
+}
+
 fn callframe_file() -> str needs { std.sys.Env, std.sys.Process } { std.path.join(log_path(), "callframe.txt") }
 
 /// "Frameless call window" setting; on unless switched off.
 fn callframe_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     let t = try { std.sys.Fs.read_text(callframe_file())? } catch { _ => return true }
     !t.trim().starts_with("0")
-}
-
-/// Windows: a small hidden PowerShell loop that keeps the "WhatsApp call" window above everything while the setting is on.
-/// One copy only (named mutex); it ends by itself after two minutes with no WhatsApp window.
-fn helper_ver() -> str { if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] } }
-
-fn start_topper() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    try { std.sys.write_text(std.path.join(log_path(), "helper.ver"), helper_ver())? } catch { _ => () }
-    let ps = std.path.join(log_path(), "calltop.ps1")
-    let script = CALLTOP_PS
-    try { std.sys.write_text(ps.clone(), script)? } catch { _ => return }
-    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
-    let raw = "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${calltop_file()}\" \"${ensure_icon()}\" \"${helper_ver()}\""
-    let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return }
 }
 
 fn ext_dir(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
@@ -200,12 +194,11 @@ pub fn host(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Pr
     let dir = std.path.join(data_dir(profile.clone()), "wv2")
     try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => { say("Cannot create ${dir}")
         return 4u8 } }
-    if windows() { register_protocol()
-        start_topper() }
-    let script = "${config_js(profile.clone())}\n${EXT_WAR_JS}"
+    if windows() { register_protocol() }
+    let script = "${config_js(profile.clone(), true)}\n${EXT_WAR_JS}"
     let ico = if windows() { ensure_icon() } else { "" }
     note("wv2 host ${profile} data=${dir}")
-    let rc = Wv2.run(std.bytes.of_str("WhatsAppWeb-Blood"), std.bytes.of_str(ico), std.bytes.of_str(URL), std.bytes.of_str(dir), std.bytes.of_str(script))
+    let rc = Wv2.run(std.bytes.of_str("WhatsAppWeb-Blood"), std.bytes.of_str(ico), std.bytes.of_str(URL), std.bytes.of_str(dir), std.bytes.of_str(script), std.bytes.of_str(log_path()))
     note("wv2 host exit ${rc}")
     if rc < 0 { say("The WebView2 window could not start (code ${rc}).")
         return 5u8 }
@@ -220,6 +213,7 @@ fn spawn_host(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     let r = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return 5u8 }
     if code0(r) { 0u8 } else { 5u8 }
 }
+
 
 /// Windows: teach Windows that `whatsappweb-blood:` links open this program (the menu in the page uses them). Per user, no admin needed.
 fn register_protocol() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
@@ -262,13 +256,16 @@ pub fn handle_url(url: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.
     if rest == "top/on" || rest == "top/off" {
         try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
         try { std.sys.write_text(calltop_file(), if rest == "top/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
-        if windows() { start_topper() }
+        return 0u8
+    }
+    if rest == "dock/on" || rest == "dock/off" {
+        try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
+        try { std.sys.write_text(calldock_file(), if rest == "dock/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
         return 0u8
     }
     if rest == "frame/on" || rest == "frame/off" {
         try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
         try { std.sys.write_text(callframe_file(), if rest == "frame/on" { "1" } else { "0" })? } catch { _ => return 2u8 }
-        if windows() { start_topper() }
         return 0u8
     }
     if rest == "folder" {
@@ -331,8 +328,7 @@ pub fn launch(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.
         note("cannot create ${dir}")
         say("Cannot create the data folder: ${dir}")
         return 4u8 } }
-    if windows() { register_protocol()
-        start_topper() }
+    if windows() { register_protocol() }
     let ext = ext_dir(profile.clone())
     if is_firefox_family(b.clone()) { firefox_profile(dir.clone(), profile.clone()) }
     if ext.len() == 0u64 { note("could not write the extension; privacy features off") }

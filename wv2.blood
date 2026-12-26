@@ -4,5 +4,5 @@ namespace whatsapprs
 
 pub extern service Wv2 {
     fn available() -> i32 = "wv2_available"
-    fn run(title: [u8], icon: [u8], url: [u8], data: [u8], script: [u8]) -> i32 = "wv2_run"
+    fn run(title: [u8], icon: [u8], url: [u8], data: [u8], script: [u8], settings: [u8]) -> i32 = "wv2_run"
 }

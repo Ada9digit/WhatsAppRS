@@ -17,7 +17,7 @@
     media: "Blur images and videos",
     messagePreview: "Blur message previews",
     inChatMessages: "Blur messages in the open chat",
-    blurBg: "Blur camera background"
+    blurBg: "Blur camera background (when a call starts)"
   };
   let cur = {};
   try { cur = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) { cur = {}; }
@@ -74,7 +74,7 @@
     for (const [key, cls] of Object.entries(CLS)) root.classList.toggle(cls, !!cur[key]);
   }
 
-  // Own camera: always routed through a canvas so the background blur can be switched on and off during a call.
+  // Own camera: blurred through a canvas only when the setting is on as the camera starts (a plain camera costs nothing).
   const blurOn = () => !!cur.blurBg;
   try {
     const md = navigator.mediaDevices;
@@ -82,7 +82,7 @@
     if (gum) {
       md.getUserMedia = async (...a) => {
         let st = await gum(...a);
-        try { if (st.getVideoTracks().length) st = blurStream(st); } catch (_) {}
+        try { if (st.getVideoTracks().length && blurOn()) st = blurStream(st); } catch (_) {}
         return st;
       };
     }
@@ -195,6 +195,13 @@
       fcb.onchange = () => { location.href = "whatsappweb-blood:frame/" + (fcb.checked ? "on" : "off"); };
       frow.append(fcb, document.createTextNode("Frameless call window (drag the top strip)"));
       box.append(frow);
+      const drow = document.createElement("label");
+      drow.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
+      const dcb = document.createElement("input");
+      dcb.type = "checkbox"; dcb.checked = !!W.calldock; dcb.style.marginRight = "8px";
+      dcb.onchange = () => { location.href = "whatsappweb-blood:dock/" + (dcb.checked ? "on" : "off"); };
+      drow.append(dcb, document.createTextNode("Slide call window to the side"));
+      box.append(drow);
       box.append(head("Accounts"));
       for (const n of (W.accounts || [])) {
         if (n === W.profile) { const t = document.createElement("div"); t.textContent = n + " (this window)"; t.style.whiteSpace = "nowrap"; box.append(t); }
@@ -205,6 +212,14 @@
       box.append(head("Help"));
       box.append(link("About / version" + (W.version ? " (" + W.version + ")" : ""), "whatsappweb-blood:about"));
       box.append(link("Check version and update now", "whatsappweb-blood:update"));
+    }
+    if (window.opener && W.native && !document.getElementById("war-drag")) {
+      const d = document.createElement("div");
+      d.id = "war-drag";
+      d.style.cssText = "position:fixed;top:0;left:0;right:0;height:28px;z-index:2147483646;-webkit-app-region:drag;app-region:drag;";
+      document.body.append(d);
+      gear.style.cssText += "-webkit-app-region:no-drag;app-region:no-drag;";
+      box.style.cssText += "-webkit-app-region:no-drag;app-region:no-drag;";
     }
     if (window.opener) {
       // Call window: same corner, clear of the call controls at the bottom.
@@ -234,5 +249,5 @@
     apply();
     new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }, { once: true });
-  setInterval(() => { panel(); logo(); }, 400);
+  setInterval(() => { panel(); if (!(window.__WAR && window.__WAR.native)) logo(); }, 800);
 })();

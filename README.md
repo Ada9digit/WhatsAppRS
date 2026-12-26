@@ -49,7 +49,7 @@ Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood\edge-<account>` (Linux `
 
 ## Privacy features (extension for this window only)
 
-The program writes a small Chromium extension (`extension/`, source of `ext_data.blood`) and loads it with `--load-extension` into this program's own browser profile only, so your normal browser is untouched. A gear at the bottom left of WhatsApp Web opens the settings: blur contact names, photos, images and videos, message previews, the open chat, and the camera background for new calls. Hover over a blurred item to reveal it. Settings are remembered per account.
+The program writes a small Chromium extension (`extension/`, source of `ext_data.blood`) and loads it with `--load-extension` into this program's own browser profile only, so your normal browser is untouched. A gear at the bottom left of the chat list in WhatsApp Web opens the settings: blur contact names, photos, images and videos, message previews, the open chat, and the camera background for new calls. Hover over a blurred item to reveal it. Settings are remembered per account.
 
 Needs a Chromium-based browser that still accepts `--load-extension`. If your browser build ignores it, the gear does not appear; `WhatsAppWeb-Blood.exe doctor` prints the extension folder so you can load it by hand from the browser's extensions page (developer mode, "Load unpacked").
 

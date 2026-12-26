@@ -69,22 +69,68 @@ pub fn browser_args(profile: str, dir: str) -> Vec<str> {
     ["--app=${URL}", "--user-data-dir=${dir}", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppRS-${profile}"]
 }
 
-/// Start the browser detached, so this program can exit.
+fn log_path() -> str needs { std.sys.Env, std.sys.Process } {
+    std.path.parent(data_dir("x")) catch { _ => "." }
+}
+
+/// Append one line to launch.log next to the account folders (best effort), so a silent failure can be read afterwards.
+fn note(t: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let dir = log_path()
+    try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return }
+    let f = std.path.join(dir, "launch.log")
+    let old = try { std.sys.Fs.read_text(f.clone())? } catch { _ => "" }
+    try { std.sys.write_text(f, "${old}${t}\n")? } catch { _ => () }
+}
+
+/// What `doctor` prints: which browser was found, where the data goes, the exact command line.
+pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let b = find_browser()
+    say("system: ${if windows() { "windows" } else if mac() { "macos" } else { "linux" }}")
+    say("browser: ${if b.len() == 0u64 { "NOT FOUND" } else { b.clone() }}")
+    say("data folder: ${data_dir(profile.clone())}")
+    say("log file: ${std.path.join(log_path(), "launch.log")}")
+    say("build: ${if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID }}")
+    if b.len() == 0u64 { 3u8 } else { 0u8 }
+}
+
+/// Start the browser so this program can exit. Windows goes through `cmd /c start`, the dependable way to open a GUI program detached.
 pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let b = find_browser()
     if b.len() == 0u64 {
-        std.sys.Stdio.eprintln("Microsoft Edge (or Chrome) was not found. Install Edge from https://www.microsoft.com/edge")
+        note("browser not found")
+        say("Microsoft Edge (or Chrome) was not found. Install Edge from https://www.microsoft.com/edge")
         return 3u8
     }
     let dir = data_dir(profile.clone())
-    try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return 4u8 }
+    try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => {
+        note("cannot create ${dir}")
+        say("Cannot create the data folder: ${dir}")
+        return 4u8 } }
+    note("start ${b} data=${dir}")
+    if windows() {
+        let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+        let raw = "start \"\" \"${b}\" --app=${URL} \"--user-data-dir=${dir}\" --no-first-run --no-default-browser-check --window-size=1000,720"
+        let c = std.sys.Command.win_shell(comspec, raw)
+        let o = try { std.sys.Process.run_status(c)? } catch { _ => {
+            note("cmd start failed to run")
+            say("Could not start the browser.")
+            return 5u8 } }
+        if !code0(o.clone()) { note("cmd start exit code not 0")
+            say("The browser did not start. Details: ${std.path.join(log_path(), "launch.log")}")
+            return 5u8 }
+        return 0u8
+    }
     let c = std.sys.command(b)
     for a in browser_args(profile, dir) { std.sys.arg(mut c, a) }
-    let child = try { std.sys.spawn_io(c, std.sys.SpawnOptions { stdin: std.sys.StdinMode.Null, stdout: std.sys.Stream.Null, stderr: std.sys.Stream.Null, own_group: false, reset_sigpipe: true, detached: true })? } catch { _ => return 5u8 }
+    let child = try { std.sys.spawn_io(c, std.sys.SpawnOptions { stdin: std.sys.StdinMode.Null, stdout: std.sys.Stream.Null, stderr: std.sys.Stream.Null, own_group: false, reset_sigpipe: true, detached: true })? } catch { _ => {
+        note("spawn failed")
+        say("Could not start the browser.")
+        return 5u8 } }
     match std.sys.IoChild.detach(move child) {
         std.Result.Ok { value } => 0u8
         std.Result.Err { error: std.sys.IoDetachError { child: leftover, error } } => {
             std.sys.IoChild.abort(move leftover)
+            note("detach failed")
             5u8
         }
     }

@@ -311,7 +311,15 @@ pub fn doctor(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.
 /// Start the browser so this program can exit. Windows goes through `cmd /c start`, the dependable way to open a GUI program detached.
 pub fn launch(profile: str) -> u8 needs { Wv2, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     // Windows with the WebView2 Runtime: our own window. WA_BROWSER set: always the browser route.
-    if windows() && env_or("WA_BROWSER", "").len() == 0u64 && Wv2.available() == 1 { return spawn_host(profile) }
+    if windows() && env_or("WA_BROWSER", "").len() == 0u64 {
+        let wa = Wv2.available()
+        if wa == 1 { return spawn_host(profile) }
+        if wa == -1 { say("WebView2Loader.dll is missing next to this program. Download it from the same place as the program.") }
+        if wa == -2 { say("WebView2Loader.dll next to this program is not the expected file.") }
+        if wa == -3 { say("The Microsoft WebView2 Runtime is not installed. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 (it is part of Windows 11 and of Microsoft Edge).") }
+        note("webview2 unavailable ${wa}")
+        return 6u8
+    }
     let b = find_browser()
     if b.len() == 0u64 {
         note("browser not found")

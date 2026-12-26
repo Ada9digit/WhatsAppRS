@@ -1,5 +1,6 @@
-/// WhatsAppRS portable logic in Blood: navigation policy, profiles, notifications, download names, dock geometry, update info.
+/// WhatsAppRS in Blood: a wrapper that opens WhatsApp Web in its own Edge window, plus the portable logic (navigation policy, profiles, download names, update info).
 Package {
     name: "whatsapprs"
     src: "."
+    entry: "whatsapprs.main"
 }

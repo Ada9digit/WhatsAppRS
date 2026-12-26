@@ -1,0 +1,21 @@
+/// `WhatsAppRS-Blood [--profile NAME] | update | profiles | version`
+namespace whatsapprs
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } { try { run()? } catch { _ => 1u8 } }
+}
+
+fn run() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { std.sys.IoError, std.Malformed } {
+    let a = std.os.args()
+    if a.len() > 0u64 && a[0] == "update" { return update() }
+    if a.len() > 0u64 && a[0] == "version" {
+        std.sys.Stdio.write_out(std.bytes.of_str("${if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID }}\n"))?
+        return 0u8
+    }
+    if a.len() > 0u64 && a[0] == "profiles" {
+        let t = try { std.sys.Fs.read_text(std.path.join(std.path.parent(data_dir("x")) catch { _ => "." }, "profiles.txt"))? } catch { _ => "" }
+        for p in parse_profiles(t) { std.sys.Stdio.write_out(std.bytes.of_str("${p}\n"))? }
+        return 0u8
+    }
+    launch(profile_from_args(a.view_of()))
+}

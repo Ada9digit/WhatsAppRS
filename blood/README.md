@@ -1,11 +1,24 @@
-# WhatsAppRS portable logic in Blood (experimental)
+# WhatsAppRS in Blood
 
-A port of the pure functions of `app/src/main.rs` and `app/src/updater.rs` to [Blood](https://github.com/anomalyco/blood) 0.0.23 (pre-alpha, not for production). The Rust app is unchanged and remains the real program.
-
-Ported (the updater info parser also accepts 64-hex commits, as the Rust one does): `http_host`, `stays_in_app`, `clean_profile`, `parse_profiles`, `next_profile_name`, `profile_from_args`, `parse_notify`, `unique_path` (name-only), `dock_positions`, `slide_step`, `parse_info`, `decide`. Tests in `core_tests.blood` mirror the Rust unit tests.
-
-Not ported: the window and menus (`wry`, `tao`, `muda`, WebView2), notifications, call helpers, settings storage, the updater's download and file replace, and the injected JavaScript. These need native window and WebView bindings that Blood does not provide.
+`WhatsAppRS-Blood` opens WhatsApp Web in its own window, with a separate profile per account. It is a plain wrapper: it starts Microsoft Edge (or Chrome/Chromium) in app mode (`--app=https://web.whatsapp.com/`) with a private data folder. No extension, no injected script, no messages read or stored.
 
 ```
-cd blood && blood test    # 7 tests
+WhatsAppRS-Blood                       start (default account)
+WhatsAppRS-Blood --profile "Account 2" start another account (own sign-in)
+WhatsAppRS-Blood update                check for a newer build and install it (SHA-256 checked)
+WhatsAppRS-Blood version               commit this build comes from
 ```
+
+**Install (Windows), Command Prompt:**
+
+```cmd
+mkdir %USERPROFILE%\WhatsAppRS & cd /d %USERPROFILE%\WhatsAppRS & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/blood/bin/WhatsAppRS-Blood.exe & WhatsAppRS-Blood.exe
+```
+
+Linux and macOS: take `WhatsAppRS-Blood-linux-x86_64` or `WhatsAppRS-Blood-macos-arm64` from `blood/bin/`, `chmod +x`, run.
+
+Data lives in `%LOCALAPPDATA%\WhatsAppRS\edge-<account>` (Linux `~/.local/share/WhatsAppRS`, macOS `~/Library/Application Support/WhatsAppRS`), separate from the Rust version.
+
+Not in this version (the Rust app in `app/` still has them): privacy blur, call helpers, always on top and slide to the side, native menu. Those need script injection and window control that a plain wrapper does not have.
+
+Also here: the portable logic (navigation policy, profiles, download names, dock geometry, update info) with tests: `cd blood && blood test`. Build: `blood build` (Blood 0.0.23).

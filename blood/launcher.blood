@@ -1,0 +1,158 @@
+/// WhatsAppRS (Blood): opens WhatsApp Web in its own Edge (or Chrome) window, "app mode", with a private
+/// profile per account. There is no extension and no injected script: it is a plain wrapper.
+namespace whatsapprs
+
+pub const URL: str = "https://web.whatsapp.com/"
+pub const RAW_BASE: str = "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/blood/bin/"
+
+fn windows() -> bool needs { std.sys.Env } {
+    let v = std.sys.Env.var("OS")
+    v is .Some(x) && x == "Windows_NT"
+}
+
+fn mac() -> bool needs { std.sys.Env, std.sys.Process } {
+    if windows() { return false }
+    let c = std.sys.command("uname")
+    std.sys.arg(mut c, "-s")
+    let o = try { std.sys.Process.run_status(c)? } catch { _ => return false }
+    o.stdout.starts_with("Darwin")
+}
+
+fn exists(p: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.exists(p)? } catch { _ => false }
+}
+
+fn env_or(k: str, d: str) -> str needs { std.sys.Env } {
+    let v = std.sys.Env.var(k)
+    if v is .Some(x) { x } else { d }
+}
+
+fn works(prog: str) -> bool needs { std.sys.Process } {
+    let c = std.sys.command(prog)
+    std.sys.arg(mut c, "--version")
+    let o = try { std.sys.Process.run_status(c)? } catch { _ => return false }
+    o.status is .Code { code } && code == 0u8
+}
+
+/// The browser to wrap: Edge first, then Chrome/Chromium. Empty when none is found.
+pub fn find_browser() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if windows() {
+        let pf86 = env_or("ProgramFiles(x86)", "C:\\Program Files (x86)")
+        let pf = env_or("ProgramFiles", "C:\\Program Files")
+        for p in ["${pf86}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Microsoft\\Edge\\Application\\msedge.exe", "${pf}\\Google\\Chrome\\Application\\chrome.exe", "${pf86}\\Google\\Chrome\\Application\\chrome.exe"] {
+            if exists(p.clone()) { return p.clone() }
+        }
+        return ""
+    }
+    if mac() {
+        for p in ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"] {
+            if exists(p.clone()) { return p.clone() }
+        }
+        return ""
+    }
+    for p in ["microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"] {
+        if works(p.clone()) { return p.clone() }
+    }
+    ""
+}
+
+/// Where this account's browser data lives (separate from the Rust version's WebView2 data).
+pub fn data_dir(profile: str) -> str needs { std.sys.Env, std.sys.Process } {
+    let base = if windows() { std.path.join(env_or("LOCALAPPDATA", "."), "WhatsAppRS") }
+        else if mac() { std.path.join(env_or("HOME", "."), "Library/Application Support/WhatsAppRS") }
+        else { std.path.join(env_or("HOME", "."), ".local/share/WhatsAppRS") }
+    std.path.join(base, "edge-${profile}")
+}
+
+/// Browser arguments for one account window.
+pub fn browser_args(profile: str, dir: str) -> Vec<str> {
+    ["--app=${URL}", "--user-data-dir=${dir}", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppRS-${profile}"]
+}
+
+/// Start the browser detached, so this program can exit.
+pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let b = find_browser()
+    if b.len() == 0u64 {
+        std.sys.Stdio.eprintln("Microsoft Edge (or Chrome) was not found. Install Edge from https://www.microsoft.com/edge")
+        return 3u8
+    }
+    let dir = data_dir(profile.clone())
+    try { std.sys.Fs.make_dir_all(dir.clone())? } catch { _ => return 4u8 }
+    let c = std.sys.command(b)
+    for a in browser_args(profile, dir) { std.sys.arg(mut c, a) }
+    let child = try { std.sys.spawn_io(c, std.sys.SpawnOptions { stdin: std.sys.StdinMode.Null, stdout: std.sys.Stream.Null, stderr: std.sys.Stream.Null, own_group: false, reset_sigpipe: true, detached: true })? } catch { _ => return 5u8 }
+    match std.sys.IoChild.detach(move child) {
+        std.Result.Ok { value } => 0u8
+        std.Result.Err { error: std.sys.IoDetachError { child: leftover, error } } => {
+            std.sys.IoChild.abort(move leftover)
+            5u8
+        }
+    }
+}
+
+fn asset() -> str needs { std.sys.Env, std.sys.Process } {
+    if windows() { "WhatsAppRS-Blood.exe" } else if mac() { "WhatsAppRS-Blood-macos-arm64" } else { "WhatsAppRS-Blood-linux-x86_64" }
+}
+
+fn curl() -> std.sys.Command needs { std.sys.Env } {
+    std.sys.command(if windows() { "curl.exe" } else { "curl" })
+}
+
+fn code0(o: std.sys.Output) -> bool { o.status is .Code { code } && code == 0u8 }
+
+fn say(t: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(std.bytes.of_str("${t}\n"))? } catch { _ => () }
+}
+
+/// `update`: look at the published `.info`, and when it names a different build, download it, check the SHA-256 and swap the program file.
+pub fn update() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let name = asset()
+    let c = curl()
+    for a in ["-fsSL", "--max-time", "25", "${RAW_BASE}${name}.info"] { std.sys.arg(mut c, a) }
+    let o = try { std.sys.Process.run_status(c)? } catch { _ => { say("Could not run curl.")
+        return 1u8 } }
+    if !code0(o.clone()) { say("Could not reach GitHub. Check your internet connection and try again.")
+        return 1u8 }
+    let (src, hash) = match parse_info(o.stdout.clone()) {
+        .Some(t) => t
+        .None => { say("The published update information is not in the expected format.")
+            return 1u8 }
+    }
+    if BUILD_ID.len() < 7u64 { say("This is a developer build, so it cannot be compared.")
+        return 0u8 }
+    if lower(BUILD_ID) == src { say("You already have the latest version (${BUILD_ID[0u64..7u64]}).")
+        return 0u8 }
+    say("Downloading ${src[0u64..7u64]}...")
+    let me = try { std.sys.Process.self_path()? } catch { _ => { say("Cannot find this program.")
+        return 1u8 } }
+    let np = "${me}.new"
+    let d = curl()
+    for a in ["-fsSL", "--max-time", "600", "-o", np.clone(), "${RAW_BASE}${name}"] { std.sys.arg(mut d, a) }
+    let r = try { std.sys.Process.run_status(d)? } catch { _ => { say("Could not run curl.")
+        return 1u8 } }
+    if !code0(r) { say("The download failed.")
+        return 1u8 }
+    let data = try { std.sys.Fs.read(np.clone())? } catch { _ => { say("Cannot read the downloaded file.")
+        return 1u8 } }
+    if std.enc.hex_32(std.crypto.sha256(data)) != hash {
+        try { std.sys.Fs.remove(np.clone())? } catch { _ => () }
+        say("The downloaded file does not match its published checksum, so it was not installed.")
+        return 1u8
+    }
+    if !windows() {
+        let m = std.sys.command("chmod")
+        for a in ["+x", np.clone()] { std.sys.arg(mut m, a) }
+        let _ = try { std.sys.Process.run_status(m)? } catch { _ => return 1u8 }
+    }
+    let old = "${me}.old"
+    try { std.sys.Fs.remove(old.clone())? } catch { _ => () }
+    try { std.sys.Fs.rename(me.clone(), old.clone())? } catch { _ => { say("Cannot replace the program file.")
+        return 1u8 } }
+    try { std.sys.Fs.rename(np.clone(), me.clone())? } catch { _ => {
+        try { std.sys.Fs.rename(old.clone(), me.clone())? } catch { _ => () }
+        say("Cannot put the new file in place.")
+        return 1u8 } }
+    try { std.sys.Fs.remove(old)? } catch { _ => () }
+    say("Updated to ${src[0u64..7u64]}. Start WhatsAppRS again.")
+    0u8
+}

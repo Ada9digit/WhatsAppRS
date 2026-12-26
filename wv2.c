@@ -67,6 +67,8 @@ static void tune(ICoreWebView2 *wv, int native_drag) {
     }
 }
 
+static ICoreWebView2NavigationStartingEventHandler nav_handler;   /* defined below; menu links in the call window too */
+
 /* ---------------- call window ---------------- */
 typedef struct Pop {
     HWND hwnd;
@@ -187,6 +189,7 @@ static HRESULT STDMETHODCALLTYPE pop_ctl_done(ICoreWebView2CreateCoreWebView2Con
     PopClose *pc = (PopClose *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(PopClose));
     pc->lpVtbl = &pop_close_vtbl; pc->p = p;
     ICoreWebView2_add_WindowCloseRequested(p->wv, (ICoreWebView2WindowCloseRequestedEventHandler *)pc, &tok);
+    ICoreWebView2_add_NavigationStarting(p->wv, &nav_handler, &tok);
     ICoreWebView2_AddScriptToExecuteOnDocumentCreated(p->wv, g_script ? g_script : L"", NULL);
     ICoreWebView2NewWindowRequestedEventArgs_put_NewWindow(p->args, p->wv);
     ICoreWebView2Deferral_Complete(p->def);

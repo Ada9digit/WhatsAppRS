@@ -29,6 +29,18 @@ static wchar_t g_url[1024];
 static wchar_t g_dir[520];     /* settings folder: calltop.txt, callframe.txt */
 static wchar_t *g_script;
 static HICON g_icon;
+
+/* Title bar colour follows the Windows app theme (dark or light). */
+static void apply_theme(HWND h) {
+    DWORD light = 1, n = sizeof light;
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &n);
+    BOOL dark = light ? FALSE : TRUE;
+    HMODULE d = LoadLibraryW(L"dwmapi.dll");
+    if (!d) return;
+    typedef HRESULT (WINAPI *SetAttr)(HWND, DWORD, LPCVOID, DWORD);
+    SetAttr f = (SetAttr)GetProcAddress(d, "DwmSetWindowAttribute");
+    if (f) { if (FAILED(f(h, 20, &dark, sizeof dark))) f(h, 19, &dark, sizeof dark); }
+}
 HRESULT STDAPICALLTYPE SetCurrentProcessExplicitAppUserModelID(PCWSTR);
 
 static int utf8_to_wide(const uint8_t *s, size_t n, wchar_t *out, int cap) {
@@ -112,7 +124,7 @@ static LRESULT CALLBACK call_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SIZE: if (p) pop_fit(p); return 0;
     case WM_TIMER:
         if (p) {
-            if (++p->ticks % 25 == 0) pop_apply_flags(p);
+            if (++p->ticks % 25 == 0) { pop_apply_flags(p); apply_theme(h); }
         }
         return 0;
     /* No Windows snap: while the window is dragged its size stays what it was, so it can be pushed to any edge
@@ -191,6 +203,7 @@ static HRESULT STDMETHODCALLTYPE new_window(ICoreWebView2NewWindowRequestedEvent
                               (p->frameless ? CALL_FRAMELESS : CALL_FRAMED) | WS_VISIBLE, x, y, w, h, NULL, NULL, g_inst, NULL);
     if (!p->hwnd) { ICoreWebView2Deferral_Complete(p->def); return S_OK; }
     SetWindowLongPtrW(p->hwnd, GWLP_USERDATA, (LONG_PTR)p);
+    apply_theme(p->hwnd);
     if (g_icon) { SendMessageW(p->hwnd, WM_SETICON, ICON_BIG, (LPARAM)g_icon); SendMessageW(p->hwnd, WM_SETICON, ICON_SMALL, (LPARAM)g_icon); }
     PopCtl *pc = (PopCtl *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(PopCtl));
     pc->lpVtbl = &pop_ctl_vtbl; pc->p = p;
@@ -301,6 +314,7 @@ static void mem_level(int low) {
 static LRESULT CALLBACK wv2_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_SIZE: mem_level(w == SIZE_MINIMIZED); fit(); return 0;
+    case WM_SETTINGCHANGE: apply_theme(h); break;
     case WM_ACTIVATE: mem_level(LOWORD(w) == WA_INACTIVE && IsIconic(h)); break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
@@ -361,6 +375,7 @@ int wv2_run(const uint8_t *title, size_t title_n, const uint8_t *icon, size_t ic
     if (!RegisterClassW(&cc)) return -2;
     g_hwnd = CreateWindowExW(0, wc.lpszClassName, wt, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 1000, 720, NULL, NULL, g_inst, NULL);
     if (!g_hwnd) return -3;
+    apply_theme(g_hwnd);
     if (g_icon) { SendMessageW(g_hwnd, WM_SETICON, ICON_BIG, (LPARAM)g_icon); SendMessageW(g_hwnd, WM_SETICON, ICON_SMALL, (LPARAM)g_icon); }
 
     SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",

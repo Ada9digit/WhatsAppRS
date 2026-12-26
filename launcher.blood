@@ -164,12 +164,15 @@ fn callframe_on() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
 
 /// Windows: a small hidden PowerShell loop that keeps the "WhatsApp call" window above everything while the setting is on.
 /// One copy only (named mutex); it ends by itself after two minutes with no WhatsApp window.
+fn helper_ver() -> str { if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] } }
+
 fn start_topper() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    try { std.sys.write_text(std.path.join(log_path(), "helper.ver"), helper_ver())? } catch { _ => () }
     let ps = std.path.join(log_path(), "calltop.ps1")
     let script = CALLTOP_PS
     try { std.sys.write_text(ps.clone(), script)? } catch { _ => return }
     let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
-    let raw = "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${calltop_file()}\" \"${ensure_icon()}\""
+    let raw = "start \"\" /min powershell -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${calltop_file()}\" \"${ensure_icon()}\" \"${helper_ver()}\""
     let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return }
 }
 

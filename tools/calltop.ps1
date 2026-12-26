@@ -1,8 +1,10 @@
-# Windows helper started by WhatsAppWeb-Blood.exe (hidden). args: 0 = calltop.txt, 1 = icon.ico
+# Windows helper started by WhatsAppWeb-Blood.exe (hidden). args: 0 = calltop.txt, 1 = icon.ico, 2 = build id
+# One copy per build: a helper from an older build sees a different helper.ver and ends itself.
 # - keeps the "WhatsApp call" window on top (calltop.txt) and frameless with a drag strip (callframe.txt)
 # - gives WhatsApp windows our icon and their own taskbar identity
 # Problems are written to top-error.txt next to calltop.txt.
-$m = New-Object System.Threading.Mutex($false, 'WhatsAppWebBloodTopper')
+$ver = [string]$args[2]
+$m = New-Object System.Threading.Mutex($false, ('WhatsAppWebBloodTopper-' + $ver))
 if (-not $m.WaitOne(0)) { exit }
 $dir = Split-Path $args[0]
 $errf = Join-Path $dir 'top-error.txt'
@@ -93,7 +95,9 @@ function Flag($name, $default) {
   try { $t = (Get-Content -Raw (Join-Path $dir $name)).Trim(); if ($t.StartsWith('0')) { return $false } else { return $true } } catch { return $default }
 }
 $idle = 0; $lastErr = ''
+Note ('helper started, build ' + $ver)
 while ($idle -lt 240) {
+  try { if ((Get-Content -Raw (Join-Path $dir 'helper.ver')).Trim() -ne $ver) { break } } catch {}
   $top = Flag 'calltop.txt' $true
   $frame = Flag 'callframe.txt' $true
   if ($brand -and $args[1]) {

@@ -101,13 +101,70 @@ fn log_path() -> str needs { std.sys.Env, std.sys.Process } {
     std.path.parent(data_dir("x")) catch { _ => "." }
 }
 
-/// Writes the privacy extension next to the account folders and returns its folder ("" if it could not be written).
-fn ext_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    let d = std.path.join(log_path(), "extension")
+/// Writes the extension for one account into its own folder (with that account's menu data) and returns the folder ("" on failure).
+fn ext_dir(profile: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let d = std.path.join(log_path(), "extension-${profile}")
     try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return "" }
+    let t = try { std.sys.Fs.read_text(std.path.join(log_path(), "profiles.txt"))? } catch { _ => "" }
+    let names = parse_profiles(t)
+    let list = "["
+    for i in 0..names.len() { list = "${list}${if i > 0u64 { "," } else { "" }}\"${names[i]}\"" }
+    let ver = if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID[0u64..7u64] }
+    let cfg = "window.__WAR = {\"profile\":\"${profile}\",\"accounts\":${list}],\"version\":\"${ver}\",\"protocol\":${if windows() { "true" } else { "false" }}};\n"
+    try { std.sys.write_text(std.path.join(d.clone(), "config.js"), cfg)? } catch { _ => return "" }
     try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return "" }
     try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return "" }
     d
+}
+
+/// Windows: teach Windows that `whatsappweb-blood:` links open this program (the menu in the page uses them). Per user, no admin needed.
+fn register_protocol() needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let me = try { std.sys.Process.self_path()? } catch { _ => return }
+    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+    let k = "HKCU\\Software\\Classes\\whatsappweb-blood"
+    let raw = "reg add \"${k}\" /ve /d \"URL:WhatsAppWeb-Blood\" /f >nul & reg add \"${k}\" /v \"URL Protocol\" /d \"\" /f >nul & reg add \"${k}\\shell\\open\\command\" /ve /d \"\\\"${me}\\\" \\\"%1\\\"\" /f >nul"
+    let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return }
+}
+
+/// Windows: run `<this program> <cmd>` and show what it printed in a message box (the menu has no console to print to).
+fn run_with_box(cmd: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let me = try { std.sys.Process.self_path()? } catch { _ => return }
+    let ps = std.path.join(log_path(), "box.ps1")
+    let script = "param($$exe, $$cmd)\r\n$$o = (& $$exe $$cmd 2>&1 | Out-String).Trim()\r\nAdd-Type -AssemblyName PresentationFramework\r\n[void][System.Windows.MessageBox]::Show($$o, 'WhatsAppWeb-Blood')\r\n"
+    try { std.sys.write_text(ps.clone(), script)? } catch { _ => return }
+    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+    let raw = "powershell -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${me}\" ${cmd}"
+    let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return }
+}
+
+fn unescape(t: str) -> str { t.replace("%20", " ") }
+
+/// A `whatsappweb-blood:<action>` link from the in-page menu.
+pub fn handle_url(url: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let rest = unescape(url[18u64..url.len()].clone())
+    if rest.starts_with("account/") {
+        let c = clean_profile(rest[8u64..rest.len()].clone())
+        if c is .Some(n) { return launch(n) }
+        return 2u8
+    }
+    if rest == "add" {
+        try { std.sys.Fs.make_dir_all(log_path())? } catch { _ => return 2u8 }
+        let f = std.path.join(log_path(), "profiles.txt")
+        let t = try { std.sys.Fs.read_text(f.clone())? } catch { _ => "" }
+        let n = next_profile_name(parse_profiles(t.clone()))
+        try { std.sys.write_text(f, "${t}${if t.len() > 0u64 && !t.ends_with("\n") { "\n" } else { "" }}${n}\n")? } catch { _ => return 2u8 }
+        return launch(n)
+    }
+    if rest == "folder" {
+        let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+        let _ = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, "start \"\" \"${log_path()}\""))? } catch { _ => return 2u8 }
+        return 0u8
+    }
+    if rest == "update" || rest == "about" {
+        run_with_box(if rest == "update" { "update" } else { "version" })
+        return 0u8
+    }
+    2u8
 }
 
 /// Append one line to launch.log next to the account folders (best effort), so a silent failure can be read afterwards.
@@ -125,7 +182,7 @@ pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     say("system: ${if windows() { "windows" } else if mac() { "macos" } else { "linux" }}")
     say("browser: ${if b.len() == 0u64 { "NOT FOUND (set WA_BROWSER to the full path of brave.exe, chrome.exe or msedge.exe)" } else { b.clone() }}")
     say("data folder: ${data_dir(profile.clone())}")
-    say("extension: ${ext_dir()}")
+    say("extension: ${ext_dir(profile.clone())}")
     say("log file: ${std.path.join(log_path(), "launch.log")}")
     say("build: ${if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID }}")
     if b.len() == 0u64 { 3u8 } else { 0u8 }
@@ -144,7 +201,8 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         note("cannot create ${dir}")
         say("Cannot create the data folder: ${dir}")
         return 4u8 } }
-    let ext = ext_dir()
+    if windows() { register_protocol() }
+    let ext = ext_dir(profile.clone())
     if ext.len() == 0u64 { note("could not write the extension; privacy features off") }
     note("start ${b} data=${dir} ext=${ext}")
     if windows() { let _ = shortcut(false) }
@@ -187,7 +245,7 @@ pub fn shortcut(force: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proc
     let base = log_path()
     let mark = std.path.join(base.clone(), "shortcut.done")
     if !force && exists(mark.clone()) { return 0u8 }
-    let exe = std.path.join(std.path.join(env_or("USERPROFILE", "."), "WhatsAppWeb-Blood"), asset())
+    let exe = try { std.sys.Process.self_path()? } catch { _ => std.path.join(std.path.join(env_or("USERPROFILE", "."), "WhatsAppWeb-Blood"), asset()) }
     if !exists(exe.clone()) {
         if force { say("Program not found at ${exe}. Run the install line from the README first.") }
         return 1u8

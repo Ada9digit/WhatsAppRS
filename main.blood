@@ -7,6 +7,7 @@ pub fn main() -> u8 {
 
 fn run() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { std.sys.IoError, std.Malformed } {
     let a = std.os.args()
+    if a.len() > 0u64 && a[0].starts_with("whatsappweb-blood:") { return handle_url(a[0].clone()) }
     if a.len() > 0u64 && a[0] == "update" { return update() }
     if a.len() > 0u64 && a[0] == "shortcut" { return shortcut(true) }
     if a.len() > 0u64 && a[0] == "doctor" { return doctor(profile_from_args(a.view_of())) }

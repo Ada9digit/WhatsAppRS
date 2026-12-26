@@ -150,7 +150,7 @@
     gear.onmouseleave = () => { gear.style.opacity = ".6"; };
     const box = document.createElement("div");
     box.id = "war-panel";
-    box.style.cssText = "position:fixed;left:72px;bottom:40px;z-index:2147483647;display:none;padding:10px 12px;border-radius:10px;background:#202c33;color:#e9edef;font:13px/1.9 Segoe UI,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);";
+    box.style.cssText = "max-height:80vh;overflow:auto;position:fixed;left:72px;bottom:40px;z-index:2147483647;display:none;padding:10px 12px;border-radius:10px;background:#202c33;color:#e9edef;font:13px/1.9 Segoe UI,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5);";
     for (const k of Object.keys(LABEL)) {
       const row = document.createElement("label");
       row.style.cssText = "display:block;cursor:pointer;white-space:nowrap;";
@@ -159,6 +159,36 @@
       cb.onchange = () => { cur[k] = cb.checked; save(); apply(); };
       row.append(cb, document.createTextNode(LABEL[k]));
       box.append(row);
+    }
+    // App menu (Windows): accounts, reload, update, about. These open whatsappweb-blood: links handled by the program.
+    const W = window.__WAR || {};
+    const link = (text, href) => {
+      const a = document.createElement("a");
+      a.textContent = text; a.href = href;
+      a.style.cssText = "display:block;color:#53bdeb;text-decoration:none;cursor:pointer;white-space:nowrap;";
+      a.onmouseenter = () => { a.style.textDecoration = "underline"; };
+      a.onmouseleave = () => { a.style.textDecoration = "none"; };
+      return a;
+    };
+    const head = t => {
+      const h = document.createElement("div");
+      h.textContent = t; h.style.cssText = "margin-top:6px;font-weight:600;color:#8696a0;white-space:nowrap;";
+      return h;
+    };
+    box.append(head("Window"));
+    const rl = link("Reload", "#"); rl.onclick = e => { e.preventDefault(); location.reload(); };
+    box.append(rl);
+    if (W.protocol) {
+      box.append(head("Accounts"));
+      for (const n of (W.accounts || [])) {
+        if (n === W.profile) { const t = document.createElement("div"); t.textContent = n + " (this window)"; t.style.whiteSpace = "nowrap"; box.append(t); }
+        else box.append(link("Open " + n, "whatsappweb-blood:account/" + encodeURIComponent(n)));
+      }
+      box.append(link("Add account", "whatsappweb-blood:add"));
+      box.append(link("Open accounts folder", "whatsappweb-blood:folder"));
+      box.append(head("Help"));
+      box.append(link("About / version" + (W.version ? " (" + W.version + ")" : ""), "whatsappweb-blood:about"));
+      box.append(link("Check version and update now", "whatsappweb-blood:update"));
     }
     if (window.opener) {
       // Call window: keep clear of the call controls at the bottom.

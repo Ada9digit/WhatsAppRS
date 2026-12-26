@@ -6,7 +6,7 @@
   "content_scripts": [
     {
       "matches": ["https://web.whatsapp.com/*"],
-      "js": ["war.js"],
+      "js": ["config.js", "war.js"],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": false

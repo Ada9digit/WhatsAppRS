@@ -1,0 +1,6 @@
+/// The native host window (Windows). `run` blocks until the window is closed; -1 elsewhere.
+namespace whatsapprs
+
+pub extern service Wv2 {
+    fn run(title: [u8], icon: [u8]) -> i32 = "wv2_run"
+}

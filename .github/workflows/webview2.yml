@@ -1,0 +1,54 @@
+name: webview2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [webview2]
+    paths-ignore: ["app/bin/**", "**.md", "docs/**", "assets/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Blood
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
+          ./install.ps1 -Version 0.0.23
+          "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
+      - name: Record the commit this build comes from
+        run: |
+          printf 'namespace whatsapprs\n\npub const BUILD_ID: str = "%s"\n' "$GITHUB_SHA" > build_id.blood
+      - name: Check, test, build
+        run: |
+          blood check
+          blood test
+          blood build
+      - name: Publish into app/bin/wv2
+        run: |
+          mkdir -p app/bin/wv2
+          cp whatsapprs.exe app/bin/wv2/WhatsAppWeb-Blood.exe
+          H=$(sha256sum app/bin/wv2/WhatsAppWeb-Blood.exe | cut -d' ' -f1)
+          printf 'source=%s\nsha256=%s' "$GITHUB_SHA" "$H" > app/bin/wv2/WhatsAppWeb-Blood.exe.info
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f app/bin/wv2
+          if ! git diff --cached --quiet; then
+            git commit -m "Build wv2 WhatsAppWeb-Blood.exe [skip ci]"
+            git checkout -- build_id.blood
+            ok=0
+            for i in 1 2 3 4 5; do
+              git fetch origin +refs/heads/webview2:refs/remotes/origin/webview2
+              if git rebase refs/remotes/origin/webview2 && git push origin HEAD:webview2; then ok=1; break; fi
+              git rebase --abort 2>/dev/null || true
+              sleep $((i * 4))
+            done
+            [ "$ok" = 1 ] || exit 1
+          fi

@@ -3,4 +3,8 @@ Package {
     name: "whatsapprs"
     src: "."
     entry: "whatsapprs.main"
+    ffi: Ffi {
+        symbols: ["wv2_*"]
+        common: Link { c_sources: ["wv2.c"] }
+    }
 }

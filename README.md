@@ -21,7 +21,7 @@
 Open **Command Prompt** (Win+R, type `cmd`) and paste this one line. It makes a `WhatsAppRS` folder in your user folder, downloads the program and starts it:
 
 ```cmd
-mkdir %USERPROFILE%\WhatsAppRS & cd /d %USERPROFILE%\WhatsAppRS & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppRS.exe & WhatsAppRS.exe
+mkdir %USERPROFILE%\WhatsAppWeb-Blood & cd /d %USERPROFILE%\WhatsAppWeb-Blood & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppWeb-Blood.exe & WhatsAppWeb-Blood.exe
 ```
 
 Needs Windows 10/11 and Microsoft Edge (already part of Windows).
@@ -30,7 +30,7 @@ Needs Windows 10/11 and Microsoft Edge (already part of Windows).
 
 ```sh
 mkdir -p ~/WhatsAppRS && cd ~/WhatsAppRS
-curl -L -o WhatsAppRS https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppRS-linux-x86_64   # macOS (Apple Silicon): WhatsAppRS-macos-arm64
+curl -L -o WhatsAppWeb-Blood https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppWeb-Blood-linux-x86_64   # macOS (Apple Silicon): WhatsAppWeb-Blood-macos-arm64
 chmod +x WhatsAppRS && ./WhatsAppRS
 ```
 
@@ -45,7 +45,7 @@ WhatsAppRS update                 check for a newer build and install it (SHA-25
 WhatsAppRS version                commit this build comes from
 ```
 
-Account data lives in `%LOCALAPPDATA%\WhatsAppRS\edge-<account>` (Linux `~/.local/share/WhatsAppRS`, macOS `~/Library/Application Support/WhatsAppRS`). To remove everything, delete that folder and the program.
+Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood\edge-<account>` (Linux `~/.local/share/WhatsAppRS`, macOS `~/Library/Application Support/WhatsAppRS`). To remove everything, delete that folder and the program.
 
 ## Not in this version
 

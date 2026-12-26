@@ -17,13 +17,13 @@ jobs:
         include:
           - os: ubuntu-latest
             bin: whatsapprs
-            dist: WhatsAppRS-linux-x86_64
+            dist: WhatsAppWeb-Blood-linux-x86_64
           - os: macos-latest
             bin: whatsapprs
-            dist: WhatsAppRS-macos-arm64
+            dist: WhatsAppWeb-Blood-macos-arm64
           - os: windows-latest
             bin: whatsapprs.exe
-            dist: WhatsAppRS.exe
+            dist: WhatsAppWeb-Blood.exe
     runs-on: ${{ matrix.os }}
     defaults:
       run:

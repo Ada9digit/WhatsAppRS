@@ -137,7 +137,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
 }
 
 fn asset() -> str needs { std.sys.Env, std.sys.Process } {
-    if windows() { "WhatsAppRS.exe" } else if mac() { "WhatsAppRS-macos-arm64" } else { "WhatsAppRS-linux-x86_64" }
+    if windows() { "WhatsAppWeb-Blood.exe" } else if mac() { "WhatsAppWeb-Blood-macos-arm64" } else { "WhatsAppWeb-Blood-linux-x86_64" }
 }
 
 fn curl() -> std.sys.Command needs { std.sys.Env } {
@@ -199,6 +199,6 @@ pub fn update() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.
         say("Cannot put the new file in place.")
         return 1u8 } }
     try { std.sys.Fs.remove(old)? } catch { _ => () }
-    say("Updated to ${src[0u64..7u64]}. Start WhatsAppRS again.")
+    say("Updated to ${src[0u64..7u64]}. Start WhatsAppWeb-Blood again.")
     0u8
 }

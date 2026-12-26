@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "WhatsAppWeb-Blood privacy",
+  "version": "1.0.0",
+  "description": "Privacy blur and camera background blur for WhatsApp Web. Loaded only into the WhatsAppWeb-Blood window.",
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["war.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ]
+}

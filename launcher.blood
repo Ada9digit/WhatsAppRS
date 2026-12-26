@@ -93,12 +93,21 @@ pub fn data_dir(profile: str) -> str needs { std.sys.Env, std.sys.Process } {
 }
 
 /// Browser arguments for one account window.
-pub fn browser_args(profile: str, dir: str) -> Vec<str> {
-    ["--app=${URL}", "--user-data-dir=${dir}", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppWeb-Blood-${profile}"]
+pub fn browser_args(profile: str, dir: str, ext: str) -> Vec<str> {
+    ["--app=${URL}", "--user-data-dir=${dir}", "--load-extension=${ext}", "--disable-features=DisableLoadExtensionCommandLineSwitch", "--no-first-run", "--no-default-browser-check", "--window-size=1000,720", "--class=WhatsAppWeb-Blood-${profile}"]
 }
 
 fn log_path() -> str needs { std.sys.Env, std.sys.Process } {
     std.path.parent(data_dir("x")) catch { _ => "." }
+}
+
+/// Writes the privacy extension next to the account folders and returns its folder ("" if it could not be written).
+fn ext_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let d = std.path.join(log_path(), "extension")
+    try { std.sys.Fs.make_dir_all(d.clone())? } catch { _ => return "" }
+    try { std.sys.write_text(std.path.join(d.clone(), "manifest.json"), EXT_MANIFEST)? } catch { _ => return "" }
+    try { std.sys.write_text(std.path.join(d.clone(), "war.js"), EXT_WAR_JS)? } catch { _ => return "" }
+    d
 }
 
 /// Append one line to launch.log next to the account folders (best effort), so a silent failure can be read afterwards.
@@ -116,6 +125,7 @@ pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     say("system: ${if windows() { "windows" } else if mac() { "macos" } else { "linux" }}")
     say("browser: ${if b.len() == 0u64 { "NOT FOUND (set WA_BROWSER to the full path of brave.exe, chrome.exe or msedge.exe)" } else { b.clone() }}")
     say("data folder: ${data_dir(profile.clone())}")
+    say("extension: ${ext_dir()}")
     say("log file: ${std.path.join(log_path(), "launch.log")}")
     say("build: ${if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID }}")
     if b.len() == 0u64 { 3u8 } else { 0u8 }
@@ -134,10 +144,12 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         note("cannot create ${dir}")
         say("Cannot create the data folder: ${dir}")
         return 4u8 } }
-    note("start ${b} data=${dir}")
+    let ext = ext_dir()
+    if ext.len() == 0u64 { note("could not write the extension; privacy features off") }
+    note("start ${b} data=${dir} ext=${ext}")
     if windows() {
         let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
-        let raw = "start \"\" \"${b}\" --app=${URL} \"--user-data-dir=${dir}\" --no-first-run --no-default-browser-check --window-size=1000,720"
+        let raw = "start \"\" \"${b}\" --app=${URL} \"--user-data-dir=${dir}\" \"--load-extension=${ext}\" --disable-features=DisableLoadExtensionCommandLineSwitch --no-first-run --no-default-browser-check --window-size=1000,720"
         let c = std.sys.Command.win_shell(comspec, raw)
         let o = try { std.sys.Process.run_status(c)? } catch { _ => {
             note("cmd start failed to run")
@@ -149,7 +161,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         return 0u8
     }
     let c = std.sys.command(b)
-    for a in browser_args(profile, dir) { std.sys.arg(mut c, a) }
+    for a in browser_args(profile, dir, ext.clone()) { std.sys.arg(mut c, a) }
     let child = try { std.sys.spawn_io(c, std.sys.SpawnOptions { stdin: std.sys.StdinMode.Null, stdout: std.sys.Stream.Null, stderr: std.sys.Stream.Null, own_group: false, reset_sigpipe: true, detached: true })? } catch { _ => {
         note("spawn failed")
         say("Could not start the browser.")

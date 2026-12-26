@@ -49,7 +49,7 @@ WhatsApp Web itself is heavy: expect roughly 0.7 to 1 GB in total while the wind
 
 ## Coming from an older version
 
-Older builds started a browser and wrote a browser extension and helper scripts. They are not needed now. Close the program, then delete `extension`, `extension-*`, `*.ps1`, `helper.ver` and `top-error.txt` in `%LOCALAPPDATA%\WhatsAppWeb-Blood`, and any old test folders with the program. Keep the `edge-*` folders: they hold your WhatsApp sign-in. Starting the new program once re-registers the menu link type to its own folder.
+Older builds started a browser and wrote a browser extension and helper scripts. They are not needed now. Close the program, then delete `extension`, `extension-*`, `*.ps1`, `helper.ver` and `top-error.txt` in `%LOCALAPPDATA%\WhatsAppWeb-Blood`, and any old test folders with the program. Keep the `edge-*` folders: they hold your WhatsApp sign-in. If you once set `WA_BROWSER`, it is ignored now (remove it with `reg delete HKCU\\Environment /v WA_BROWSER /f`). Starting the new program once re-registers the menu link type to its own folder.
 
 ## Not done yet
 

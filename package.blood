@@ -1,4 +1,4 @@
-/// WhatsAppRS in Blood: a wrapper that opens WhatsApp Web in its own Edge window, plus the portable logic (navigation policy, profiles, download names, update info).
+/// WhatsAppWeb-Blood: a wrapper that opens WhatsApp Web in its own Edge window, plus the portable logic (navigation policy, profiles, download names, update info).
 Package {
     name: "whatsapprs"
     src: "."

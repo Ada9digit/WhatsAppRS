@@ -1,10 +1,10 @@
-<p align="center"><img src="assets/icon-256.png" width="128" alt="WhatsAppRS logo"></p>
+<p align="center"><img src="assets/icon-256.png" width="128" alt="WhatsAppWeb-Blood logo"></p>
 
 # WhatsAppWeb-Blood
 
 **WhatsApp Web in its own window, one private profile per account. Written in [Blood](https://github.com/anomalyco/blood).**
 
-[![Build](https://github.com/Ada9digit/WhatsAppRS/actions/workflows/blood.yml/badge.svg)](https://github.com/Ada9digit/WhatsAppRS/actions/workflows/blood.yml)
+[![Build](https://github.com/Ada9digit/WhatsAppWeb-Blood/actions/workflows/blood.yml/badge.svg)](https://github.com/Ada9digit/WhatsAppWeb-Blood/actions/workflows/blood.yml)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 ## What this is (honestly)
@@ -21,7 +21,7 @@
 Open **Command Prompt** (Win+R, type `cmd`) and paste this one line. It makes a `WhatsAppRS` folder in your user folder, downloads the program and starts it:
 
 ```cmd
-mkdir %USERPROFILE%\WhatsAppRS & cd /d %USERPROFILE%\WhatsAppRS & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/app/bin/WhatsAppRS.exe & WhatsAppRS.exe
+mkdir %USERPROFILE%\WhatsAppRS & cd /d %USERPROFILE%\WhatsAppRS & curl.exe -L -O https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppRS.exe & WhatsAppRS.exe
 ```
 
 Needs Windows 10/11 and Microsoft Edge (already part of Windows).
@@ -30,7 +30,7 @@ Needs Windows 10/11 and Microsoft Edge (already part of Windows).
 
 ```sh
 mkdir -p ~/WhatsAppRS && cd ~/WhatsAppRS
-curl -L -o WhatsAppRS https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/app/bin/WhatsAppRS-linux-x86_64   # macOS (Apple Silicon): WhatsAppRS-macos-arm64
+curl -L -o WhatsAppRS https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/WhatsAppRS-linux-x86_64   # macOS (Apple Silicon): WhatsAppRS-macos-arm64
 chmod +x WhatsAppRS && ./WhatsAppRS
 ```
 

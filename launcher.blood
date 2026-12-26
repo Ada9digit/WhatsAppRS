@@ -1,9 +1,9 @@
-/// WhatsAppRS (Blood): opens WhatsApp Web in its own Edge (or Chrome) window, "app mode", with a private
+/// WhatsAppWeb-Blood: opens WhatsApp Web in its own Edge (or Chrome) window, "app mode", with a private
 /// profile per account. There is no extension and no injected script: it is a plain wrapper.
 namespace whatsapprs
 
 pub const URL: str = "https://web.whatsapp.com/"
-pub const RAW_BASE: str = "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/app/bin/"
+pub const RAW_BASE: str = "https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/app/bin/"
 
 fn windows() -> bool needs { std.sys.Env } {
     let v = std.sys.Env.var("OS")

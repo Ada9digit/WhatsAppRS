@@ -1,4 +1,4 @@
-/// `WhatsAppRS [--profile NAME] | update | doctor | profiles | version`
+/// `WhatsAppRS.exe [--profile NAME] | update | doctor | profiles | version`
 namespace whatsapprs
 
 pub fn main() -> u8 {

@@ -147,6 +147,7 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
     let ext = ext_dir()
     if ext.len() == 0u64 { note("could not write the extension; privacy features off") }
     note("start ${b} data=${dir} ext=${ext}")
+    if windows() { let _ = shortcut(false) }
     if windows() {
         let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
         let raw = "start \"\" \"${b}\" --app=${URL} \"--user-data-dir=${dir}\" \"--load-extension=${ext}\" --disable-features=DisableLoadExtensionCommandLineSwitch --no-first-run --no-default-browser-check --window-size=1000,720"
@@ -178,6 +179,34 @@ pub fn launch(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Proce
 
 fn asset() -> str needs { std.sys.Env, std.sys.Process } {
     if windows() { "WhatsAppWeb-Blood.exe" } else if mac() { "WhatsAppWeb-Blood-macos-arm64" } else { "WhatsAppWeb-Blood-linux-x86_64" }
+}
+
+/// Windows: puts a desktop shortcut with the logo on it, pointing at the installed program (once; `shortcut` forces it).
+pub fn shortcut(force: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if !windows() { say("Shortcuts are only made on Windows."); return 0u8 }
+    let base = log_path()
+    let mark = std.path.join(base.clone(), "shortcut.done")
+    if !force && exists(mark.clone()) { return 0u8 }
+    let exe = std.path.join(std.path.join(env_or("USERPROFILE", "."), "WhatsAppWeb-Blood"), asset())
+    if !exists(exe.clone()) {
+        if force { say("Program not found at ${exe}. Run the install line from the README first.") }
+        return 1u8
+    }
+    let ico = std.path.join(base.clone(), "icon.ico")
+    let c = curl()
+    for a in ["-fsSL", "--max-time", "60", "-o", ico.clone(), "https://raw.githubusercontent.com/Ada9digit/WhatsAppWeb-Blood/main/assets/icon.ico"] { std.sys.arg(mut c, a) }
+    let o = try { std.sys.Process.run_status(c)? } catch { _ => return 1u8 }
+    if !code0(o) { note("icon download failed"); return 1u8 }
+    let ps = std.path.join(base.clone(), "shortcut.ps1")
+    let script = "$$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'WhatsAppWeb-Blood.lnk'))\r\n$$s.TargetPath = $$args[0]\r\n$$s.WorkingDirectory = Split-Path $$args[0]\r\n$$s.IconLocation = $$args[1]\r\n$$s.Description = 'WhatsApp Web in its own window'\r\n$$s.Save()\r\n"
+    try { std.sys.write_text(ps.clone(), script)? } catch { _ => return 1u8 }
+    let comspec = env_or("COMSPEC", "C:\\Windows\\System32\\cmd.exe")
+    let raw = "powershell -NoProfile -ExecutionPolicy Bypass -File \"${ps}\" \"${exe}\" \"${ico}\""
+    let r = try { std.sys.Process.run_status(std.sys.Command.win_shell(comspec, raw))? } catch { _ => return 1u8 }
+    if !code0(r) { note("shortcut script failed"); return 1u8 }
+    try { std.sys.write_text(mark, "1")? } catch { _ => () }
+    if force { say("Desktop shortcut created with the logo.") }
+    0u8
 }
 
 fn curl() -> std.sys.Command needs { std.sys.Env } {

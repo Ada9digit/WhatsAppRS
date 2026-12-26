@@ -43,6 +43,14 @@ Account data lives in `%LOCALAPPDATA%\WhatsAppWeb-Blood`. To remove everything, 
 - **Accounts:** open another account, add one, open the folder. **Help:** version, check and update now.
 - The menu links use a `whatsappweb-blood:` link type registered for the current user (no admin needed).
 
+## Memory and the logo
+
+WhatsApp Web itself is heavy: expect roughly 0.7 to 1 GB in total while the window is open, most of it the page's own process. The program asks WebView2 to use less memory while the window is minimized and turns off a few Edge extras it does not need. The logo is built into the program (window, taskbar, Task Manager).
+
+## Coming from an older version
+
+Older builds started a browser and wrote a browser extension and helper scripts. They are not needed now. Close the program, then delete `extension`, `extension-*`, `*.ps1`, `helper.ver` and `top-error.txt` in `%LOCALAPPDATA%\WhatsAppWeb-Blood`, and any old test folders with the program. Keep the `edge-*` folders: they hold your WhatsApp sign-in. Starting the new program once re-registers the menu link type to its own folder.
+
 ## Not done yet
 
 A download-folder option, and the updater does not replace `WebView2Loader.dll` (re-run the install line if it ever changes).

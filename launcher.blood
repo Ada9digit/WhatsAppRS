@@ -53,6 +53,9 @@ fn reg_exe(exe: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
 
 /// The browser to wrap: Edge first, then Chrome/Chromium. Empty when none is found.
 pub fn find_browser() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    // Escape hatch: WA_BROWSER=<full path to a Chromium-based browser> overrides the search.
+    let forced = env_or("WA_BROWSER", "")
+    if forced.len() > 0u64 && exists(forced.clone()) { return forced }
     if windows() {
         let pf86 = env_or("ProgramFiles(x86)", "C:\\Program Files (x86)")
         let pf = env_or("ProgramFiles", "C:\\Program Files")
@@ -111,7 +114,7 @@ fn note(t: str) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
 pub fn doctor(profile: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let b = find_browser()
     say("system: ${if windows() { "windows" } else if mac() { "macos" } else { "linux" }}")
-    say("browser: ${if b.len() == 0u64 { "NOT FOUND" } else { b.clone() }}")
+    say("browser: ${if b.len() == 0u64 { "NOT FOUND (set WA_BROWSER to the full path of brave.exe, chrome.exe or msedge.exe)" } else { b.clone() }}")
     say("data folder: ${data_dir(profile.clone())}")
     say("log file: ${std.path.join(log_path(), "launch.log")}")
     say("build: ${if BUILD_ID.len() < 7u64 { "dev" } else { BUILD_ID }}")

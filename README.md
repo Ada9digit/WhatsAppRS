@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License MIT">
 </p>
 
-<p align="center"><img src="docs/screenshot.png" width="860" alt="WhatsAppWeb-Blood with the settings menu open and chats blurred"></p>
+<p align="center"><img src="docs/app-window.png" width="860" alt="WhatsAppWeb-Blood with the settings menu open and chats blurred"></p>
 
 ## Why
 

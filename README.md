@@ -64,12 +64,12 @@ The menu links use a `whatsappweb-blood:` link type registered for the current u
 - **It reads nothing.** A small page script (`extension/war.js`) adds the menu and the blur; it stores settings only on your computer and sends nothing anywhere.
 - **No ban guarantee.** It loads the official web client and automates nothing, which keeps the risk low, but nobody can promise an account will never be restricted. Do not use it with bots or bulk-messaging tools.
 - **Memory.** WhatsApp Web itself is heavy: expect roughly 0.7 to 1 GB while the window is open, most of it the page's own process. The program asks WebView2 to use less while the window is minimized.
-- **Not done yet.** A download-folder option, and the updater does not replace `WebView2Loader.dll` (re-run the install line if it ever changes).
+- **Downloads** go to the default Windows Downloads folder; there is no option to change it. The updater replaces only the program, not `WebView2Loader.dll` (re-run the install line if it ever changes).
 - **Pre-alpha toolchain.** Blood 0.0.23 is pre-alpha; the program works around its gaps with a small C file (`wv2.c`) for the window.
 
 ## Coming from an older version
 
-Older builds started a browser and wrote a browser extension and helper scripts. They are not needed now. Close the program, then delete `extension`, `extension-*`, `*.ps1`, `helper.ver` and `top-error.txt` in `%LOCALAPPDATA%\WhatsAppWeb-Blood`, and any old test folders with the program. Keep the `edge-*` folders: they hold your WhatsApp sign-in. If you once set `WA_BROWSER`, it is ignored now (remove it with `reg delete HKCU\Environment /v WA_BROWSER /f`). Starting the new program once re-registers the menu link type to its own folder.
+Older builds started a browser and wrote a browser extension and helper scripts. They are not needed now. Close the program, then delete `extension`, `extension-*`, `*.ps1`, `helper.ver` and `top-error.txt` in `%LOCALAPPDATA%\WhatsAppWeb-Blood`, and any old test folders with the program. Keep the `edge-*` folders: they hold your WhatsApp sign-in. If you once set `WA_BROWSER`, it is no longer used (remove it with `reg delete HKCU\Environment /v WA_BROWSER /f`). Starting the new program once re-registers the menu link type to its own folder.
 
 ## Build
 

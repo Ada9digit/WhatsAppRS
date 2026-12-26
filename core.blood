@@ -209,13 +209,3 @@ pub fn decide(mine: Option<str>, published_source: str, move sha256: str) -> Che
     }
     .DevBuild
 }
-
-/// True when the program file is a Firefox-family browser (Firefox and its forks), judged by the file name only.
-pub fn is_firefox_family(path: str) -> bool {
-    let parts = path.replace("\\", "/").split("/")
-    let base = lower(parts[parts.len() - 1u64].clone())
-    for k in ["firefox", "librewolf", "waterfox", "zen", "floorp", "mullvad", "icecat", "palemoon"] {
-        if base.contains(k) { return true }
-    }
-    false
-}

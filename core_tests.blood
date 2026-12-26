@@ -70,13 +70,3 @@ test "update info and decisions" {
     assert decide(.Some("0123456789ABCDEF0123456789ABCDEF01234567"), s.clone(), h.clone()) is .Current
     assert decide(.Some("ffffffffffffffffffffffffffffffffffffffff"), s.clone(), h.clone()) is .Newer { .. }
 }
-
-test "firefox family by file name" {
-    assert is_firefox_family("C:\\Program Files\\Mozilla Firefox\\firefox.exe")
-    assert is_firefox_family("/usr/bin/librewolf")
-    assert is_firefox_family("C:\\Program Files\\Zen Browser\\zen.exe")
-    assert is_firefox_family("/Applications/Waterfox.app/Contents/MacOS/waterfox")
-    assert !is_firefox_family("C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe")
-    assert !is_firefox_family("/home/zenon/bin/vivaldi")
-    assert !is_firefox_family("microsoft-edge")
-}

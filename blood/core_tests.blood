@@ -1,0 +1,72 @@
+namespace whatsapprs
+
+test "hosts" {
+    assert http_host("https://Web.WhatsApp.com/x?y=1") == .Some("web.whatsapp.com")
+    assert http_host("https://user@evil.com:8080/p") == .Some("evil.com")
+    assert http_host("file:///c:/x") is .None
+}
+
+test "navigation policy" {
+    assert stays_in_app("https://web.whatsapp.com/")
+    assert stays_in_app("https://static.whatsapp.net/rsrc.php/a.js")
+    assert stays_in_app("blob:https://web.whatsapp.com/abc")
+    assert !stays_in_app("https://example.com/")
+    assert !stays_in_app("https://whatsapp.com.evil.com/")
+    assert !stays_in_app("https://evilwhatsapp.com/")
+    assert !stays_in_app("javascript:alert(1)")
+}
+
+test "notify messages" {
+    assert parse_notify("notify:Ann\u{1}hi there") == .Some(("Ann", "hi there"))
+    assert parse_notify("notify:x") == .Some(("x", ""))
+    assert parse_notify("close") is .None
+}
+
+test "download names" {
+    assert unique_path("dl", "a.pdf", []) == "dl/a.pdf"
+    let taken: Vec<str> = ["dl/a.pdf", "dl/a (2).pdf"]
+    assert unique_path("dl", "a.pdf", taken) == "dl/a (3).pdf"
+    assert unique_path("dl", "../../evil.exe", []) == "dl/evil.exe"
+    assert unique_path("dl", "..", []) == "dl/download"
+    assert unique_path("dl", "noext", ["dl/noext"]) == "dl/noext (2)"
+}
+
+test "profiles" {
+    assert profile_from_args(["x"]) == "default"
+    assert profile_from_args(["x", "--profile", "Work"]) == "Work"
+    assert profile_from_args(["x", "--profile", "../evil"]) == "default"
+    assert clean_profile("  Ana 2 ") == .Some("Ana 2")
+    assert clean_profile("a/b") is .None
+    assert clean_profile("") is .None
+    assert clean_profile("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx") is .None
+    let p = parse_profiles("Work\nwork\n../x\nHome\n")
+    assert p.len() == 3u64
+    assert p[0] == "default" && p[1] == "Work" && p[2] == "Home"
+    assert next_profile_name(["default"]) == "Account 2"
+    assert next_profile_name(["default", "account 2"]) == "Account 3"
+}
+
+test "dock geometry and sliding" {
+    assert dock_positions(100, 400, 0, 1920, 18) == (0, -382, true)
+    assert dock_positions(1400, 400, 0, 1920, 18) == (1520, 1902, false)
+    let x = loop (i: u64 = 0u64, c: i64 = 0) {
+        if i >= 100u64 { break c }
+        continue(i + 1u64, slide_step(c, 300))
+    }
+    assert x == 300
+    assert slide_step(5, 5) == 5
+    assert slide_step(0, -1) == -1
+}
+
+test "update info and decisions" {
+    let s = "0123456789abcdef0123456789abcdef01234567"
+    let h = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+    assert parse_info("source=${s}\nsha256=${h}\n") == .Some((s.clone(), h.clone()))
+    assert parse_info("source=abc\nsha256=def") is .None
+    assert parse_info("") is .None
+    assert parse_info("source=${s}") is .None
+    assert decide(.None, s.clone(), h.clone()) is .DevBuild
+    assert decide(.Some(s.clone()), s.clone(), h.clone()) is .Current
+    assert decide(.Some("0123456789ABCDEF0123456789ABCDEF01234567"), s.clone(), h.clone()) is .Current
+    assert decide(.Some("ffffffffffffffffffffffffffffffffffffffff"), s.clone(), h.clone()) is .Newer { .. }
+}

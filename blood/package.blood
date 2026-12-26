@@ -1,0 +1,5 @@
+/// WhatsAppRS portable logic in Blood: navigation policy, profiles, notifications, download names, dock geometry, update info.
+Package {
+    name: "whatsapprs"
+    src: "."
+}

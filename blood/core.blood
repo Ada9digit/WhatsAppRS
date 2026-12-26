@@ -1,0 +1,211 @@
+/// Mirror of the pure functions in app/src/main.rs and app/src/updater.rs. No I/O.
+namespace whatsapprs
+
+fn lower(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c >= 65u8 && c <= 90u8 { out.push_byte(c + 32u8) } else { out.push_byte(c) }
+    }
+    out.to_str() ?? ""
+}
+
+fn cut_at_any(s: str, seps: str) -> str {
+    let end = loop (i: u64 = 0u64) {
+        if i >= s.len() { break i }
+        let c = s.byte(i)
+        let mut_hit = loop (k: u64 = 0u64) {
+            if k >= seps.len() { break false }
+            if seps.byte(k) == c { break true }
+            continue(k + 1u64)
+        }
+        if mut_hit { break i }
+        continue(i + 1u64)
+    }
+    s[0u64..end].clone()
+}
+
+/// Host part of an `http(s)` URL, lower-cased. `.None` for other schemes.
+pub fn http_host(url: str) -> Option<str> {
+    let rest = if url.starts_with("https://") { url[8u64..url.len()].clone() }
+        else if url.starts_with("http://") { url[7u64..url.len()].clone() }
+        else { return .None }
+    let authority = cut_at_any(rest, "/?#")
+    let at = std.text.rfind(authority, "@") catch { _ => 0u64 }
+    let after = if authority.contains("@") { authority[at + 1u64..authority.len()].clone() } else { authority }
+    let host = cut_at_any(after, ":")
+    if host.len() == 0u64 { return .None }
+    .Some(lower(host))
+}
+
+fn ends_with_dot(h: str, base: str) -> bool {
+    h == base || h.ends_with(".${base}")
+}
+
+/// Pages that stay inside the app window. Everything else opens in the default browser.
+pub fn stays_in_app(url: str) -> bool {
+    if url.starts_with("about:") || url.starts_with("blob:") || url.starts_with("data:") { return true }
+    let h = http_host(url)
+    if h is .Some(host) {
+        return ends_with_dot(host, "whatsapp.com") || ends_with_dot(host, "whatsapp.net")
+    }
+    false
+}
+
+fn is_name_char(c: u8) -> bool {
+    (c >= 48u8 && c <= 57u8) || (c >= 65u8 && c <= 90u8) || (c >= 97u8 && c <= 122u8) || c == 32u8 || c == 95u8 || c == 45u8
+}
+
+/// Letters, digits, space, `_`, `-`, at most 32 bytes. Rejects anything that could leave the profiles folder.
+pub fn clean_profile(name: str) -> Option<str> {
+    let n = name.trim()
+    if n.len() == 0u64 || n.len() > 32u64 { return .None }
+    for i in 0..n.len() { if !is_name_char(n.byte(i)) { return .None } }
+    .Some(n.clone())
+}
+
+fn has_ci(list: [str], x: str) -> bool {
+    let lx = lower(x)
+    for y in list { if lower(y.clone()) == lx { return true } }
+    false
+}
+
+/// Profiles listed in `profiles.txt`; "default" is always first.
+pub fn parse_profiles(text: str) -> Vec<str> {
+    let v: Vec<str> = ["default"]
+    for line in text.lines() {
+        let c = clean_profile(line)
+        if c is .Some(n) {
+            if !has_ci(v.view_of(), n.clone()) { v.push(n) }
+        }
+    }
+    v
+}
+
+/// "Account 2", "Account 3", ... the first name not used yet.
+pub fn next_profile_name(existing: [str]) -> str {
+    for i in 2..100000 {
+        let n = "Account ${i}"
+        if !has_ci(existing, n.clone()) { return n }
+    }
+    "Account"
+}
+
+/// Profile name from `--profile NAME`; default is "default".
+pub fn profile_from_args(args: [str]) -> str {
+    for i in 0..args.len() {
+        if args[i] == "--profile" && i + 1u64 < args.len() {
+            let c = clean_profile(args[i + 1u64].clone())
+            if c is .Some(n) { return n }
+            return "default"
+        }
+    }
+    "default"
+}
+
+/// Split `notify:title\u{1}body`, drop NULs, cap title at 100 and body at 300 bytes.
+pub fn parse_notify(msg: str) -> Option<(str, str)> {
+    if !msg.starts_with("notify:") { return .None }
+    let rest = msg[7u64..msg.len()].clone()
+    let parts = rest.split("\u{1}")
+    let t = parts[0].clone()
+    let b = if parts.len() > 1u64 { parts[1].clone() } else { "" }
+    .Some((cap(t, 100u64), cap(b, 300u64)))
+}
+
+fn cap(s: str, n: u64) -> str {
+    let out = std.bytes.Bytes.new()
+    let m = if s.len() < n { s.len() } else { n }
+    for i in 0..m { if s.byte(i) != 0u8 { out.push_byte(s.byte(i)) } }
+    out.to_str() ?? ""
+}
+
+/// Keep only the file name of a download: never trust a path coming from the page.
+pub fn safe_name(name: str) -> str {
+    let n = name.len()
+    let start = loop (i: u64 = n) {
+        if i == 0u64 { break 0u64 }
+        let c = name.byte(i - 1u64)
+        if c == 47u8 || c == 92u8 { break i }
+        continue(i - 1u64)
+    }
+    let base = name[start..n].clone()
+    if base.len() == 0u64 || base == "." || base == ".." { "download" } else { base }
+}
+
+/// `dir/name`, or `dir/stem (n).ext` when `taken` lists it.
+pub fn unique_path(dir: str, name: str, taken: [str]) -> str {
+    let base = safe_name(name)
+    let first = "${dir}/${base}"
+    if !has_exact(taken, first.clone()) { return first }
+    let dot = std.text.rfind(base, ".") catch { _ => base.len() }
+    let has_ext = dot != base.len() && dot != 0u64
+    let stem = if has_ext { base[0u64..dot].clone() } else { base.clone() }
+    let ext = if has_ext { base[dot + 1u64..base.len()].clone() } else { "" }
+    for n in 2..10000 {
+        let cand = if has_ext { "${dir}/${stem} (${n}).${ext}" } else { "${dir}/${stem} (${n})" }
+        if !has_exact(taken, cand.clone()) { return cand }
+    }
+    first
+}
+
+fn has_exact(list: [str], x: str) -> bool {
+    for y in list { if y == x { return true } }
+    false
+}
+
+/// Where a docked window rests: (shown_x, hidden_x, left_side).
+pub fn dock_positions(win_left: i64, win_w: i64, work_left: i64, work_right: i64, sliver: i64) -> (i64, i64, bool) {
+    let left_side = (win_left + win_w / 2) < (work_left + work_right) / 2
+    if left_side { (work_left, work_left - win_w + sliver, true) } else { (work_right - win_w, work_right - sliver, false) }
+}
+
+/// One animation step toward `target`: a third of the distance, at least 1 px.
+pub fn slide_step(cur: i64, target: i64) -> i64 {
+    let d = target - cur
+    if d == 0 { return cur }
+    let a = if d < 0 { 0 - d } else { d }
+    let third = a / 3
+    let m = if third < 1 { 1 } else { third }
+    if d < 0 { cur - m } else { cur + m }
+}
+
+pub enum Check { Newer { source: str, sha256: str }, Current, DevBuild }
+
+fn is_hex(s: str, n: u64) -> bool {
+    if s.len() != n { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 48u8 && c <= 57u8) || (c >= 97u8 && c <= 102u8) || (c >= 65u8 && c <= 70u8)
+        if !ok { return false }
+    }
+    true
+}
+
+fn info_value(text: str, key: str) -> Option<str> {
+    for line in text.lines() {
+        let l = line.trim()
+        if l.starts_with("${key}=") { return .Some(l[key.len() + 1u64..l.len()].trim().clone()) }
+    }
+    .None
+}
+
+/// Parse `source=` and `sha256=` lines of an `.info` file; both must be hex of the right length.
+pub fn parse_info(text: str) -> Option<(str, str)> {
+    let s = info_value(text, "source")
+    let h = info_value(text, "sha256")
+    if s is .Some(src) {
+        if h is .Some(hash) {
+            if is_hex(src.clone(), 40u64) && is_hex(hash.clone(), 64u64) { return .Some((lower(src), lower(hash))) }
+        }
+    }
+    .None
+}
+
+pub fn decide(mine: Option<str>, published_source: str, move sha256: str) -> Check {
+    if mine is .Some(m) {
+        if lower(m) == lower(published_source.clone()) { return .Current }
+        return .Newer { source: published_source.clone(), sha256 }
+    }
+    .DevBuild
+}
